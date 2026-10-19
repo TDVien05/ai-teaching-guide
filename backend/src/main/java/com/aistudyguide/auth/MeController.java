@@ -1,6 +1,9 @@
 package com.aistudyguide.auth;
 
+import com.aistudyguide.attachment.AttachmentRepository;
 import com.aistudyguide.auth.AuthDtos.DeleteAccountRequest;
+import com.aistudyguide.storage.StorageCleanup;
+import java.util.List;
 import com.aistudyguide.auth.AuthDtos.UpdateProfileRequest;
 import com.aistudyguide.auth.AuthDtos.UserResponse;
 import com.aistudyguide.common.ApiException;
@@ -30,10 +33,15 @@ public class MeController {
 
     private final UserRepository users;
     private final AuthService authService;
+    private final AttachmentRepository attachments;
+    private final StorageCleanup storageCleanup;
 
-    public MeController(UserRepository users, AuthService authService) {
+    public MeController(UserRepository users, AuthService authService, AttachmentRepository attachments,
+                        StorageCleanup storageCleanup) {
         this.users = users;
         this.authService = authService;
+        this.attachments = attachments;
+        this.storageCleanup = storageCleanup;
     }
 
     @GetMapping
@@ -70,7 +78,9 @@ public class MeController {
         if (!authService.passwordMatches(user, request.password())) {
             throw new ApiException(HttpStatus.FORBIDDEN, "PASSWORD_MISMATCH", "Mật khẩu xác nhận chưa đúng.");
         }
+        List<String> fileKeys = attachments.findLiveKeysByUser(user.getId());
         users.delete(user);
+        storageCleanup.deleteAfterCommit(fileKeys);
 
         HttpSession session = httpRequest.getSession(false);
         if (session != null) {

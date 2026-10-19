@@ -67,7 +67,12 @@ public final class AssignmentDtos {
                                    Instant createdAt, Instant updatedAt, RoadmapView roadmap) {
     }
 
+    /**
+     * Màn hình xác nhận đề: {@code text} là bản nháp ghép từ các tệp đã đọc (hoặc đề gõ tay), {@code processing}
+     * = còn tệp đang được đọc (client nên hỏi lại sau vài giây).
+     */
     public record ExtractionView(UUID assignmentId, Assignment.InputType inputType, String text,
-                                 List<String> warnings, boolean requiresConfirmation) {
+                                 List<String> warnings, boolean requiresConfirmation, boolean processing,
+                                 List<com.aistudyguide.attachment.AttachmentDtos.AttachmentView> attachments) {
     }
 }

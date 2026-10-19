@@ -76,6 +76,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const isWrite = method !== 'GET';
   if (isWrite && !readCookie(CSRF_COOKIE)) await refreshCsrfToken();
 
+  // FormData (upload tệp): để trình duyệt tự đặt Content-Type multipart kèm boundary.
+  const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const send = () =>
     fetch(`${API_BASE}${path}`, {
       method,
@@ -83,11 +85,11 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       signal: options.signal,
       headers: {
         Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         ...(isWrite ? { [CSRF_HEADER]: readCookie(CSRF_COOKIE) ?? '' } : {}),
         ...options.headers,
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     });
 
   let res: Response;

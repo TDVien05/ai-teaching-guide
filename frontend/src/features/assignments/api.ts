@@ -1,6 +1,14 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
-import type { AssignmentDetail, AssignmentSummary, Extraction, Grade, InputType, Page } from '../../lib/api/types';
+import type {
+  AssignmentDetail,
+  AssignmentSummary,
+  Attachment,
+  Extraction,
+  Grade,
+  InputType,
+  Page,
+} from '../../lib/api/types';
 
 export const assignmentKeys = {
   all: ['assignments'] as const,
@@ -34,10 +42,39 @@ export function useAssignment(id: string) {
   });
 }
 
+/** Tự hỏi lại mỗi 2 giây khi còn tệp đang được đọc (xử lý chạy nền ở backend). */
 export function useExtraction(id: string) {
   return useQuery({
     queryKey: assignmentKeys.extraction(id),
     queryFn: () => api<Extraction>(`/assignments/${encodeURIComponent(id)}/extraction`),
+    refetchInterval: (query) => (query.state.data?.processing ? 2000 : false),
+  });
+}
+
+export function useUploadAttachment(assignmentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      return api<Attachment>(`/assignments/${encodeURIComponent(assignmentId)}/attachments`, {
+        method: 'POST',
+        body: form,
+      });
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: assignmentKeys.extraction(assignmentId) }),
+  });
+}
+
+export function useDeleteAttachment(assignmentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (attachmentId: string) =>
+      api<void>(
+        `/assignments/${encodeURIComponent(assignmentId)}/attachments/${encodeURIComponent(attachmentId)}`,
+        { method: 'DELETE' },
+      ),
+    onSettled: () => qc.invalidateQueries({ queryKey: assignmentKeys.extraction(assignmentId) }),
   });
 }
 

@@ -1,0 +1,89 @@
+package com.aistudyguide.storage;
+
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.springframework.stereotype.Service;
+
+/**
+ * Lưu file vào thư mục private ({@code UPLOAD_DIR}), chia thư mục con theo 2 ký tự đầu của key.
+ * Key được kiểm tra đúng định dạng UUID trước mọi thao tác nên không thể path traversal.
+ */
+@Service
+public class LocalFileStorageService implements StorageService {
+
+    private static final Pattern KEY = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    private final Path root;
+
+    public LocalFileStorageService(UploadProperties properties) throws IOException {
+        this.root = Path.of(properties.dir()).toAbsolutePath().normalize();
+        Files.createDirectories(root);
+    }
+
+    @Override
+    public String store(byte[] content) throws IOException {
+        String key = UUID.randomUUID().toString();
+        Path target = pathFor(key);
+        Files.createDirectories(target.getParent());
+        Path tmp = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
+        try {
+            Files.write(tmp, content);
+            try {
+                Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
+        return key;
+    }
+
+    @Override
+    public byte[] read(String storageKey) throws IOException {
+        return Files.readAllBytes(pathFor(storageKey));
+    }
+
+    @Override
+    public void delete(String storageKey) throws IOException {
+        Files.deleteIfExists(pathFor(storageKey));
+    }
+
+    @Override
+    public List<String> listKeys(Instant olderThan) throws IOException {
+        List<String> keys = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(root, 2)) {
+            for (Path p : files.filter(Files::isRegularFile).toList()) {
+                String name = p.getFileName().toString();
+                if (KEY.matcher(name).matches() && Files.getLastModifiedTime(p).toInstant().isBefore(olderThan)) {
+                    keys.add(name);
+                }
+            }
+        }
+        return keys;
+    }
+
+    public boolean exists(String storageKey) {
+        return Files.exists(pathFor(storageKey));
+    }
+
+    Path pathFor(String key) {
+        if (key == null || !KEY.matcher(key).matches()) {
+            throw new IllegalArgumentException("invalid storage key");
+        }
+        Path p = root.resolve(key.substring(0, 2)).resolve(key).normalize();
+        if (!p.startsWith(root)) {
+            throw new IllegalArgumentException("invalid storage key");
+        }
+        return p;
+    }
+}

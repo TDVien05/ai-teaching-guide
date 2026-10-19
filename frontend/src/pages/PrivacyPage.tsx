@@ -14,15 +14,28 @@ export function PrivacyPage() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li>Bút danh, tên đăng nhập, lớp, mật khẩu (được mã hoá một chiều), email nếu em tự nhập.</li>
             <li>Đề bài em xác nhận, lộ trình học, trạng thái các bước em tự đánh dấu, tin nhắn hỏi đáp.</li>
+            <li>Ảnh/PDF đề bài em tải lên và phần chữ, mô tả hình đọc được từ đó. Không lưu tên tệp của em.</li>
             <li>Không yêu cầu tên thật, địa chỉ, số điện thoại, tên trường hay giấy tờ tùy thân.</li>
           </ul>
         </Card>
         <Card>
           <h2 className="text-lg font-semibold">Dữ liệu được gửi cho bên thứ ba</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+            <li>
+              Khi em tải ảnh hoặc PDF scan/có hình vẽ, ảnh của trang đó được gửi tới mô hình AI đọc ảnh để chép lại đề và mô
+              tả hình. Trang PDF chỉ có chữ thì không gửi ảnh đi.
+            </li>
+            <li>
+              Nội dung đề (gõ tay hoặc đọc từ tệp) được gửi tới mô hình tạo vector để em tìm lại bài của mình theo nghĩa.
+            </li>
+            <li>
+              Khi em tạo lộ trình hoặc hỏi AI: đề đã xác nhận, lớp, môn, bước hiện tại và phần hội thoại rút gọn.
+            </li>
+          </ul>
           <p className="mt-2 text-sm text-slate-700">
-            Khi em tạo lộ trình hoặc hỏi AI, nội dung đề đã xác nhận, lớp, môn, bước hiện tại và phần hội thoại rút gọn
-            được gửi tới OpenRouter và nhà cung cấp mô hình AI do quản trị viên cấu hình. Chúng mình không gửi email,
-            tên đăng nhập hay mật khẩu của em.
+            Dữ liệu đi qua OpenRouter tới nhà cung cấp do quản trị viên cấu hình, và được yêu cầu chỉ dùng nhà cung cấp không
+            lưu và không huấn luyện trên dữ liệu. Chúng mình không gửi tên đăng nhập, bút danh, email hay mật khẩu của em.
+            Em nhớ che tên, lớp, trường trước khi chụp đề nhé.
           </p>
         </Card>
         <Card>
@@ -30,7 +43,11 @@ export function PrivacyPage() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li>Em có thể xoá từng bài tập bất cứ lúc nào; mọi lộ trình, tiến độ và tin nhắn của bài đó bị xoá theo.</li>
             <li>Em có thể xoá tài khoản trong mục Cài đặt; toàn bộ dữ liệu học tập liên quan bị xoá.</li>
-            <li>Tệp ảnh/PDF gốc (khi tính năng này có) sẽ được tự động xoá sau một thời gian ngắn.</li>
+            <li>
+              Tệp ảnh/PDF gốc được tự động xoá sau 7 ngày. Phần chữ và mô tả hình đã đọc được giữ cùng bài tập để em học
+              tiếp và tìm kiếm, và bị xoá khi em xoá bài hoặc tài khoản.
+            </li>
+            <li>Không ai khác ngoài em xem hoặc tìm được bài tập và tệp của em.</li>
           </ul>
         </Card>
         <Card>

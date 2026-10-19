@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -50,6 +52,15 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleBadInput(Exception ex) {
         return ResponseEntity.badRequest()
                 .body(ErrorResponse.of("BAD_REQUEST", "Dữ liệu gửi lên không đúng định dạng."));
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    ResponseEntity<ErrorResponse> handleMultipart(Exception ex) {
+        if (ex instanceof MaxUploadSizeExceededException tooLarge) {
+            return handleTooLarge(tooLarge);
+        }
+        return ResponseEntity.badRequest()
+                .body(ErrorResponse.of("FILE_REQUIRED", "Em hãy chọn một tệp ảnh hoặc PDF để tải lên."));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

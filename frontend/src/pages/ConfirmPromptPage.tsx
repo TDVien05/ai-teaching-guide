@@ -1,37 +1,64 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { AttachmentList } from '../components/AttachmentList';
 import { QueryError } from '../components/QueryError';
-import { Alert, Button, Card, LoadingBlock, PageHeader, SelectField, TextArea } from '../components/ui';
-import { useAssignment, useConfirmPrompt, useExtraction } from '../features/assignments/api';
+import { Alert, Button, Card, LoadingBlock, PageHeader, SelectField, Spinner, TextArea } from '../components/ui';
+import {
+  useAssignment,
+  useConfirmPrompt,
+  useDeleteAttachment,
+  useExtraction,
+  useUploadAttachment,
+} from '../features/assignments/api';
 import { errorMessage } from '../lib/api/client';
 import type { Grade } from '../lib/api/types';
-import { GRADES, MAX_PROMPT_CHARS, SUBJECTS, UNKNOWN_SUBJECT } from '../lib/constants';
+import { ACCEPTED_FILE_TYPES, GRADES, MAX_FILES, MAX_PROMPT_CHARS, SUBJECTS, UNKNOWN_SUBJECT } from '../lib/constants';
 
-/** Màn hình "xác nhận đề bài đã nhận diện" (PROJECT.md §4.1 bước 4). Chỉ đề đã xác nhận mới được gửi tới AI. */
+/**
+ * Màn hình "xác nhận đề bài đã nhận diện" (PROJECT.md §4.1 bước 4). Với ảnh/PDF, nội dung AI đọc được (kể cả
+ * mô tả hình) hiện ở đây để học sinh sửa trước khi xác nhận. Chỉ đề đã xác nhận mới được gửi tới AI tạo lộ trình.
+ */
 export function ConfirmPromptPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const uploadErrors = (location.state as { uploadErrors?: string[] } | null)?.uploadErrors ?? [];
   const assignment = useAssignment(id);
   const extraction = useExtraction(id);
   const confirm = useConfirmPrompt(id);
+  const upload = useUploadAttachment(id);
+  const removeFile = useDeleteAttachment(id);
 
   const [text, setText] = useState('');
   const [subject, setSubject] = useState('');
   const [grade, setGrade] = useState<Grade>(6);
   const [initialised, setInitialised] = useState(false);
+  const [edited, setEdited] = useState(false);
+
+  const processing = extraction.data?.processing ?? false;
 
   useEffect(() => {
-    if (!initialised && assignment.data && extraction.data) {
-      setText(assignment.data.confirmedPromptText ?? extraction.data.text ?? '');
+    if (!initialised && assignment.data) {
       setSubject(assignment.data.subject ?? '');
       setGrade(assignment.data.grade);
       setInitialised(true);
     }
-  }, [initialised, assignment.data, extraction.data]);
+  }, [initialised, assignment.data]);
+
+  // Điền nội dung đọc được vào ô sửa khi xử lý xong, trừ khi em đã tự sửa.
+  useEffect(() => {
+    if (extraction.data && !extraction.data.processing && !edited) {
+      setText(assignment.data?.confirmedPromptText ?? extraction.data.text ?? '');
+    }
+  }, [extraction.data, assignment.data, edited]);
 
   if (assignment.isPending || extraction.isPending) return <LoadingBlock />;
   if (assignment.isError) return <QueryError error={assignment.error} onRetry={() => assignment.refetch()} />;
   if (extraction.isError) return <QueryError error={extraction.error} onRetry={() => extraction.refetch()} />;
+
+  const files = extraction.data.attachments;
+  const isFileAssignment = assignment.data.inputType !== 'TEXT';
+  const canAddFiles = isFileAssignment && assignment.data.status === 'DRAFT' && files.length < MAX_FILES;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -46,20 +73,74 @@ export function ConfirmPromptPage() {
       <PageHeader title="Kiểm tra lại đề bài" description={assignment.data.title} />
       <Card>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-          <Alert tone="info">
-            Em đọc kỹ và sửa nếu đề bị sai, thiếu chữ hoặc thiếu số liệu. AI chỉ dùng đúng nội dung em xác nhận ở đây.
-          </Alert>
+          {uploadErrors.map((err) => (
+            <Alert key={err} tone="error">
+              {err}
+            </Alert>
+          ))}
+
+          {isFileAssignment && (
+            <div className="flex flex-col gap-3">
+              <AttachmentList
+                attachments={files}
+                deletingId={removeFile.isPending ? removeFile.variables : undefined}
+                onDelete={assignment.data.status === 'DRAFT' ? (fileId) => removeFile.mutate(fileId) : undefined}
+              />
+              {canAddFiles && (
+                <div>
+                  <label htmlFor="more-files" className="text-sm font-medium text-slate-800">
+                    Thêm tệp
+                  </label>
+                  <input
+                    id="more-files"
+                    type="file"
+                    accept={ACCEPTED_FILE_TYPES}
+                    className="mt-1 block text-sm"
+                    disabled={upload.isPending}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) upload.mutate(file);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              )}
+              {upload.isError && <Alert tone="error">{errorMessage(upload.error)}</Alert>}
+              {removeFile.isError && <Alert tone="error">{errorMessage(removeFile.error)}</Alert>}
+              {files.length === 0 && <Alert tone="warning">Chưa có tệp nào. Em hãy thêm ảnh hoặc PDF của đề bài nhé.</Alert>}
+            </div>
+          )}
+
+          {processing ? (
+            <div className="flex items-center gap-3 rounded-lg bg-sky-50 p-4 text-sky-900" role="status">
+              <Spinner small />
+              <span className="text-sm">
+                Đang đọc tệp của em… Trang scan và hình vẽ cần AI đọc nên có thể mất một lúc.
+              </span>
+            </div>
+          ) : (
+            <Alert tone="info">
+              Em đọc kỹ và sửa nếu đề bị sai, thiếu chữ, thiếu số liệu hoặc mô tả hình chưa đúng. AI chỉ dùng đúng nội dung
+              em xác nhận ở đây.
+            </Alert>
+          )}
+
           {extraction.data.warnings.map((w) => (
             <Alert key={w} tone="warning">
               {w}
             </Alert>
           ))}
+
           <TextArea
             label="Nội dung đề bài"
             value={text}
-            maxLength={MAX_PROMPT_CHARS}
+            maxLength={MAX_PROMPT_CHARS + 2000}
             hint={`${text.length}/${MAX_PROMPT_CHARS} ký tự`}
-            onChange={(e) => setText(e.target.value)}
+            disabled={processing}
+            onChange={(e) => {
+              setText(e.target.value);
+              setEdited(true);
+            }}
             required
           />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -81,7 +162,11 @@ export function ConfirmPromptPage() {
           </div>
           {confirm.isError && <Alert tone="error">{errorMessage(confirm.error)}</Alert>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" loading={confirm.isPending} disabled={!text.trim()}>
+            <Button
+              type="submit"
+              loading={confirm.isPending}
+              disabled={processing || !text.trim() || text.length > MAX_PROMPT_CHARS}
+            >
               Em đã kiểm tra, xác nhận đề
             </Button>
             <Button type="button" variant="secondary" onClick={() => navigate('/')}>

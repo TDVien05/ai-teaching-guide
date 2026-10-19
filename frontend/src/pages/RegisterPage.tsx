@@ -90,7 +90,7 @@ export function RegisterPage() {
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
             <p className="font-semibold">Trước khi tạo tài khoản</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
-              <li>Đề bài và tin nhắn của em được gửi tới dịch vụ AI bên thứ ba (OpenRouter) để tạo gợi ý.</li>
+              <li>Đề bài, ảnh/PDF và tin nhắn của em được gửi tới dịch vụ AI bên thứ ba (qua OpenRouter) để đọc đề, tìm kiếm và tạo gợi ý.</li>
               <li>Đừng nhập thông tin cá nhân như địa chỉ, số điện thoại hay tên trường vào đề bài.</li>
               <li>
                 Em hãy đọc{' '}

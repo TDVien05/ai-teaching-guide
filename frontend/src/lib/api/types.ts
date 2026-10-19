@@ -72,12 +72,62 @@ export interface AssignmentDetail {
   roadmap: Roadmap | null;
 }
 
+export type ExtractionStatus = 'PENDING' | 'PROCESSING' | 'DONE' | 'NEEDS_MANUAL_INPUT' | 'FAILED';
+export type PageKind = 'TEXT' | 'SCANNED' | 'MIXED' | 'IMAGE' | 'EMPTY';
+
+export interface AttachmentPageInfo {
+  pageNumber: number;
+  kind: PageKind;
+  textMethod: 'TEXT_LAYER' | 'VISION' | 'NONE';
+  hasFigures: boolean;
+  charCount: number;
+}
+
+export interface Attachment {
+  id: string;
+  mediaType: string;
+  sizeBytes: number;
+  pageCount: number | null;
+  scanStatus: 'PENDING' | 'CLEAN' | 'REJECTED';
+  extractionStatus: ExtractionStatus;
+  warnings: string[];
+  pages: AttachmentPageInfo[];
+  chunks: number;
+  chunksEmbedded: number;
+  fileDeleted: boolean;
+  expiresAt: string | null;
+  createdAt: string;
+}
+
 export interface Extraction {
   assignmentId: string;
   inputType: InputType;
   text: string | null;
   warnings: string[];
   requiresConfirmation: boolean;
+  processing: boolean;
+  attachments: Attachment[];
+}
+
+export interface SearchHit {
+  assignmentId: string;
+  title: string;
+  subject: string | null;
+  grade: Grade;
+  status: AssignmentStatus;
+  updatedAt: string;
+  source: 'PROMPT' | 'ATTACHMENT';
+  pageNumber: number | null;
+  contentType: 'TEXT' | 'FIGURE';
+  snippet: string;
+  matchedBy: ('KEYWORD' | 'SEMANTIC')[];
+  score: number;
+}
+
+export interface SearchResponse {
+  query: string;
+  mode: 'HYBRID' | 'KEYWORD_ONLY';
+  hits: SearchHit[];
 }
 
 export interface Page<T> {
@@ -111,6 +161,7 @@ export interface Statistics {
 export interface SystemStatus {
   status: string;
   llmConfigured: boolean;
+  embeddingConfigured: boolean;
   language: string;
 }
 

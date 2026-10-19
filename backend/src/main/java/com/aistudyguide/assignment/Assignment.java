@@ -107,4 +107,5 @@ public class Assignment {
     public void setSubject(String subject) { this.subject = subject; }
     public void setGrade(Integer grade) { this.grade = grade; }
     public void setTitle(String title) { this.title = title; }
+    public void setDraftPromptText(String draftPromptText) { this.draftPromptText = draftPromptText; }
 }

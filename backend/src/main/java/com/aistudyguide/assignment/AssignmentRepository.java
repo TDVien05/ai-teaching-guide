@@ -6,13 +6,20 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface AssignmentRepository extends JpaRepository<Assignment, UUID> {
 
     /** Mọi truy cập theo id đều đi kèm userId để chống IDOR; không tồn tại hay không sở hữu đều là 404. */
     Optional<Assignment> findByIdAndUserId(UUID id, UUID userId);
+
+    /** Khoá dòng khi nhiều worker trích xuất cùng cập nhật bản nháp của một bài. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Assignment a where a.id = :id")
+    Optional<Assignment> findByIdForUpdate(UUID id);
 
     Optional<Assignment> findByUserIdAndIdempotencyKey(UUID userId, String idempotencyKey);
 

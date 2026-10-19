@@ -20,7 +20,8 @@ import org.springframework.test.web.servlet.MvcResult;
  * Base cho integration test: Spring context thật + PostgreSQL 17 (Testcontainers) + Flyway V1.
  * OpenRouter để trống, đúng như khi chạy Compose không có key.
  */
-@SpringBootTest(properties = {"app.llm.api-key=", "app.llm.model="})
+@SpringBootTest(properties = {"app.llm.api-key=", "app.llm.model=", "app.embedding.model=",
+        "app.upload.dir=${java.io.tmpdir}/aisg-test-uploads"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public abstract class IntegrationTestBase {

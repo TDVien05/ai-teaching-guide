@@ -17,7 +17,9 @@ Sinh/cập nhật `frontend/package-lock.json` **trong container `node:22-alpine
 
 ## Quy tắc bắt buộc
 
-- **Không đổi stack** (PROJECT.md §7, §17): Spring MVC (không WebFlux), session cookie + CSRF (không JWT/localStorage), một model OpenRouter từ ENV (không fallback), file system volume (không MinIO/S3), không Redis/Kafka.
+- **Không đổi stack** (PROJECT.md §7, §17): Spring MVC (không WebFlux), session cookie + CSRF (không JWT/localStorage), file system volume (không MinIO/S3), không Redis/Kafka. Đúng **hai** model từ ENV, không fallback: `OPENROUTER_MODEL` (chat + vision) và `EMBEDDING_MODEL` (chỉ vector, đã được duyệt 2026-10-19). DB là `pgvector/pgvector:*-pg17`.
+- **Ingest tệp:** mọi tệp phải đi qua `AttachmentService.upload` (magic bytes → scanner → kiểm tra PDF/ảnh → storage). Không thêm endpoint trả file gốc. Không lưu tên tệp gốc. Vision chỉ được chép/mô tả, không giải bài; trang không đọc được để trống kèm cảnh báo, không bịa.
+- **Truy hồi:** đọc `content_chunks` chỉ qua `ContentChunkStore`/`SearchService`, luôn lọc `user_id`. Embedding luôn chạy nền và không bao giờ chặn ingest; thiếu embedding thì hạ về keyword.
 - **Không bao giờ trả roadmap/phản hồi AI giả** trong ứng dụng chạy thật. Mock chỉ dùng trong automated test. Khi thiếu cấu hình thì dùng `LlmAvailability.unavailable()`.
 - **Không đưa đáp án**: mọi output LLM phải qua schema validator + leakage check trước khi lưu hoặc hiển thị. Không log raw prompt/completion.
 - **Ownership:** mọi truy vấn tài nguyên phải kèm `userId` (`findByIdAndUserId`, `RoadmapStepRepository.findOwned`). Không tìm thấy thì `ApiException.notFound()` (404, không phải 403).
@@ -31,9 +33,11 @@ Sinh/cập nhật `frontend/package-lock.json` **trong container `node:22-alpine
 ## Cấu trúc và quy ước
 
 - Backend: package theo domain trong `backend/src/main/java/com/aistudyguide/`. DTO là `record` trong `*Dtos.java` hoặc lồng trong controller. Entity không dùng quan hệ JPA, chỉ lưu FK `UUID`.
-- Integration test kế thừa `IntegrationTestBase` (Testcontainers `postgres:17-alpine`, LLM để trống). Dùng `.with(csrf())` cho request ghi. Test luồng CSRF thật phải nằm trong class riêng có `@DirtiesContext` (xem `SpaCsrfFlowIT`), vì `csrf()` bọc lại repository dùng chung.
+- Integration test kế thừa `IntegrationTestBase` (Testcontainers `pgvector/pgvector:0.8.7-pg17`, LLM + embedding để trống, upload dir tạm). Dùng `.with(csrf())` cho request ghi. Test luồng CSRF thật phải nằm trong class riêng có `@DirtiesContext` (xem `SpaCsrfFlowIT`), vì `csrf()` bọc lại repository dùng chung.
+- Test cần AI dùng `FakeOpenRouter` (HTTP server thật trong test) + `@DynamicPropertySource` + `@DirtiesContext`, xem `VisionEmbeddingIngestionIT`. Xử lý tệp chạy nền nên phải hỏi lại `/extraction` (`AttachmentTestSupport.awaitExtraction`). PDF mẫu sinh bằng `PdfFixtures` (font chuẩn PDF chỉ hỗ trợ ASCII).
+- Bảng có cột `vector`/`tsvector` không map JPA; dùng `JdbcClient`. HNSW index được tạo lúc chạy theo số chiều (`ContentChunkStore.ensureVectorIndex`), không đưa vào migration.
 - Khi tạo chuỗi có ký tự Unicode đặc biệt trong test Java (NFD, zero-width...), dựng từ code point, đừng dùng escape `\uXXXX` trong literal: công cụ ghi file có thể chuyển escape thành ký tự thật.
-- Frontend: `src/lib/api/client.ts` là nơi duy nhất gọi `fetch`. Hook TanStack Query nằm trong `src/features/<domain>/api.ts`, trang nằm trong `src/pages/`, component dùng chung nằm trong `src/components/ui.tsx`.
+- Frontend: `src/lib/api/client.ts` là nơi duy nhất gọi `fetch` (hỗ trợ cả `FormData`). Hook TanStack Query nằm trong `src/features/<domain>/api.ts`, trang nằm trong `src/pages/`, component dùng chung nằm trong `src/components/ui.tsx`.
 - Danh sách môn học tồn tại ở hai nơi và phải đồng bộ: `backend/.../assignment/Subjects.java` và `frontend/src/lib/constants.ts`.
 - Prompt nằm ở `backend/src/main/resources/prompts/*.txt`. Khi sửa nội dung prompt phải tăng `# version:` và ghi version vào kết quả đánh giá ở [docs/llm-evaluation.md](docs/llm-evaluation.md).
 

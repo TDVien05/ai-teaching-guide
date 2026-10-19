@@ -5,7 +5,6 @@ import com.aistudyguide.assignment.AssignmentDtos.AssignmentSummary;
 import com.aistudyguide.assignment.AssignmentDtos.ConfirmPromptRequest;
 import com.aistudyguide.assignment.AssignmentDtos.CreateAssignmentRequest;
 import com.aistudyguide.assignment.AssignmentDtos.ExtractionView;
-import com.aistudyguide.common.ApiException;
 import com.aistudyguide.common.PageResponse;
 import com.aistudyguide.security.AppUserPrincipal;
 import jakarta.validation.Valid;
@@ -69,15 +68,6 @@ public class AssignmentController {
     @PostMapping("/{id}/roadmap")
     public AssignmentDetail createRoadmap(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id) {
         return service.requestRoadmap(principal.getId(), id);
-    }
-
-    /** Upload ảnh/PDF thuộc Phase 2 (attachment pipeline + PDFBox + vision). */
-    @PostMapping("/{id}/attachments")
-    public ResponseEntity<Void> uploadAttachment(@AuthenticationPrincipal AppUserPrincipal principal,
-                                                 @PathVariable UUID id) {
-        service.get(principal.getId(), id);
-        throw new ApiException(HttpStatus.NOT_IMPLEMENTED, "FEATURE_NOT_AVAILABLE",
-                "Tải ảnh/PDF sẽ có ở phiên bản sau. Hiện tại em hãy gõ đề bài nhé.");
     }
 
     @DeleteMapping("/{id}")

@@ -102,13 +102,14 @@ class AssignmentFlowIT extends IntegrationTestBase {
     }
 
     @Test
-    void rejectsUnsupportedInputAndUnknownSubject() throws Exception {
+    void fileAssignmentsStartEmptyAndUnknownSubjectIsRejected() throws Exception {
         MockHttpSession session = registerAndLogin(uniqueUsername("inp"));
         mvc.perform(post("/api/v1/assignments").with(csrf()).session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"grade\":7,\"inputType\":\"IMAGE\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INPUT_TYPE_NOT_AVAILABLE"));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.draftPromptText").isEmpty());
         mvc.perform(post("/api/v1/assignments").with(csrf()).session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"grade\":7,\"inputType\":\"TEXT\",\"subject\":\"Thiên văn\",\"promptText\":\"abc\"}"))

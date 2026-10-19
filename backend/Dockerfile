@@ -18,14 +18,16 @@ RUN ./mvnw -B -ntp -DskipTests package \
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# BusyBox wget có sẵn trong Alpine (dùng cho healthcheck); không cần cài thêm.
-RUN addgroup -S app && adduser -S -G app app \
+# BusyBox wget có sẵn trong Alpine (dùng cho healthcheck).
+# fontconfig + DejaVu: PDFBox cần font hệ thống để render trang PDF (dùng font thay thế khi PDF không nhúng font).
+RUN apk add --no-cache fontconfig ttf-dejavu \
+    && addgroup -S app && adduser -S -G app app \
     && mkdir -p /app/uploads && chown -R app:app /app
 
 COPY --from=build --chown=app:app /workspace/app.jar /app/app.jar
 
 USER app
-ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -Djava.security.egd=file:/dev/./urandom" \
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -Djava.awt.headless=true -Djava.security.egd=file:/dev/./urandom" \
     UPLOAD_DIR=/app/uploads
 EXPOSE 8080
 

@@ -25,6 +25,18 @@ describe('api client', () => {
     expect(headers['Content-Type']).toBe('application/json');
   });
 
+  it('sends FormData uploads without forcing a JSON content type', async () => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    const { calls } = mockFetch({ 'POST /api/v1/assignments/a1/attachments': () => jsonResponse({ id: 'f1' }, 202) });
+    const form = new FormData();
+    form.append('file', new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'de.pdf');
+    await api('/assignments/a1/attachments', { method: 'POST', body: form });
+    const headers = calls[0].init.headers as Record<string, string>;
+    expect(headers['Content-Type']).toBeUndefined();
+    expect(headers['X-XSRF-TOKEN']).toBe('t');
+    expect(calls[0].init.body).toBe(form);
+  });
+
   it('retries once after CSRF_INVALID with a fresh token', async () => {
     document.cookie = 'XSRF-TOKEN=old; path=/';
     let attempts = 0;

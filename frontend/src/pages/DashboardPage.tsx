@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { QueryError } from '../components/QueryError';
+import { SearchResults } from '../components/SearchResults';
 import { AssignmentStatusBadge } from '../components/StatusBadges';
-import { Button, EmptyState, LoadingBlock, PageHeader, SelectField } from '../components/ui';
+import { Button, EmptyState, LoadingBlock, PageHeader, SelectField, TextField } from '../components/ui';
 import { useAssignments } from '../features/assignments/api';
 import { useMe } from '../features/auth/api';
 import { SUBJECTS, UNKNOWN_SUBJECT } from '../lib/constants';
@@ -15,7 +16,14 @@ export function DashboardPage() {
   const me = useMe();
   const [subject, setSubject] = useState('');
   const [page, setPage] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [query, setQuery] = useState('');
   const assignments = useAssignments(subject || undefined, page);
+
+  useEffect(() => {
+    const t = setTimeout(() => setQuery(searchInput), 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
   return (
     <div>
@@ -29,6 +37,21 @@ export function DashboardPage() {
         }
       />
 
+      <div className="mb-4">
+        <TextField
+          label="Tìm trong bài tập của em"
+          type="search"
+          placeholder="Ví dụ: diện tích tam giác, phương trình..."
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          hint="Tìm cả trong ảnh/PDF đã tải lên và phần mô tả hình. Gõ không dấu cũng được."
+        />
+      </div>
+
+      {searchInput.trim() ? (
+        <SearchResults query={query} />
+      ) : (
+      <>
       <div className="mb-4 max-w-xs">
         <SelectField
           label="Lọc theo môn"
@@ -121,6 +144,8 @@ export function DashboardPage() {
             </nav>
           )}
         </>
+      )}
+      </>
       )}
     </div>
   );

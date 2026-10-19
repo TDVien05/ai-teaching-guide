@@ -60,6 +60,68 @@ describe('routing & pages', () => {
     expect(submit).toBeEnabled();
   });
 
+  it('confirm page shows per-page extraction status, figure info and warnings for uploaded files', async () => {
+    const detail = {
+      id: 'a2', title: 'Bài từ tệp', subject: 'Toán', grade: 8, inputType: 'PDF', status: 'DRAFT',
+      draftPromptText: 'Bai 2', confirmedPromptText: null, confirmedAt: null,
+      createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', roadmap: null,
+    };
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(user),
+      'GET /api/v1/assignments/a2': () => jsonResponse(detail),
+      'GET /api/v1/assignments/a2/extraction': () =>
+        jsonResponse({
+          assignmentId: 'a2', inputType: 'PDF', requiresConfirmation: true, processing: false,
+          text: 'Bai 2: Cho tam giac ABC.\n[Mô tả hình – trang 1]\n- Tam giác vuông tại A',
+          warnings: ['Trang 2 mờ hoặc không đọc được chữ.'],
+          attachments: [{
+            id: 'f1', mediaType: 'application/pdf', sizeBytes: 204800, pageCount: 2, scanStatus: 'CLEAN',
+            extractionStatus: 'DONE', warnings: [], chunks: 3, chunksEmbedded: 3, fileDeleted: false,
+            expiresAt: null, createdAt: '2026-10-01T00:00:00Z',
+            pages: [
+              { pageNumber: 1, kind: 'MIXED', textMethod: 'TEXT_LAYER', hasFigures: true, charCount: 40 },
+              { pageNumber: 2, kind: 'SCANNED', textMethod: 'NONE', hasFigures: false, charCount: 0 },
+            ],
+          }],
+        }),
+    });
+    renderRoute('/assignments/a2/confirm');
+    expect(await screen.findByText('Đã đọc xong')).toBeInTheDocument();
+    expect(screen.getByText(/Trang 1: chữ \+ hình · Trang 2: ảnh scan/)).toBeInTheDocument();
+    expect(screen.getByText(/đã mô tả hình ở 1 trang/)).toBeInTheDocument();
+    expect(screen.getByText('Trang 2 mờ hoặc không đọc được chữ.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Nội dung đề bài')).toHaveValue(
+        'Bai 2: Cho tam giac ABC.\n[Mô tả hình – trang 1]\n- Tam giác vuông tại A',
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'Em đã kiểm tra, xác nhận đề' })).toBeEnabled();
+  });
+
+  it('dashboard search shows matches from uploaded files', async () => {
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(user),
+      'GET /api/v1/assignments': () => jsonResponse({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }),
+      'GET /api/v1/search': (url) => {
+        expect(new URL(url, 'http://x').searchParams.get('q')).toBe('tam giac');
+        return jsonResponse({
+          query: 'tam giac', mode: 'HYBRID',
+          hits: [{
+            assignmentId: 'a3', title: 'Hình học tuần 5', subject: 'Toán', grade: 8, status: 'CONFIRMED',
+            updatedAt: '2026-10-01T00:00:00Z', source: 'ATTACHMENT', pageNumber: 2, contentType: 'FIGURE',
+            snippet: '- Tam giác ABC vuông tại A', matchedBy: ['KEYWORD', 'SEMANTIC'], score: 0.03,
+          }],
+        });
+      },
+    });
+    renderRoute('/');
+    await userEvent.type(await screen.findByLabelText('Tìm trong bài tập của em'), 'tam giac');
+    expect(await screen.findByText('Hình học tuần 5')).toBeInTheDocument();
+    expect(screen.getByText('Tệp · trang 2')).toBeInTheDocument();
+    expect(screen.getByText('Mô tả hình')).toBeInTheDocument();
+    expect(screen.getByText(/tìm theo từ khoá và theo nghĩa/)).toBeInTheDocument();
+  });
+
   it('roadmap page surfaces LLM_NOT_CONFIGURED without inventing a roadmap', async () => {
     document.cookie = 'XSRF-TOKEN=t; path=/';
     mockFetch({

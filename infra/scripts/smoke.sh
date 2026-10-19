@@ -105,9 +105,48 @@ if [ "$LLM_CONFIGURED" = true ]; then body_has 'LLM_NOT_IMPLEMENTED'; else body_
 expect 200 "Danh sách bài tập" GET /api/v1/assignments
 body_has "$ASSIGNMENT_ID"
 expect 200 "Thống kê" GET /api/v1/me/statistics
-body_has '"totalAssignments":1'
+body_has "\"totalAssignments\":1"
 
-# 8. Đăng xuất
+# 8. Upload + ingest + tìm kiếm (PDF có text layer: không cần AI)
+FIXTURES="$(dirname "$0")/fixtures"
+upload() { # upload ASSIGNMENT_ID FILE -> HTTP status
+  token="$(grep -s 'XSRF-TOKEN' "$JAR" | awk '{print $7}' | tail -1 || true)"
+  curl -s -o "$TMP/body" -w '%{http_code}' -b "$JAR" -c "$JAR" -H "X-XSRF-TOKEN: ${token}" \
+    -F "file=@$2" "$BASE_URL/api/v1/assignments/$1/attachments"
+}
+await_extraction() { # await_extraction ASSIGNMENT_ID
+  i=0
+  while [ $i -lt 60 ]; do
+    request GET "/api/v1/assignments/$1/extraction" >/dev/null
+    grep -q '"processing":false' "$TMP/body" && return 0
+    i=$((i + 1)); sleep 1
+  done
+  fail "Hết thời gian chờ đọc tệp"
+}
+expect 201 "Tạo bài tập từ PDF" POST /api/v1/assignments '{"grade":8,"subject":"Toán","title":"Smoke PDF","inputType":"PDF"}'
+PDF_ID="$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' "$TMP/body" | head -1)"
+code="$(upload "$PDF_ID" "$FIXTURES/sample-text.pdf")"
+[ "$code" = 202 ] && pass "Upload PDF qua Nginx ($code)" || fail "Upload PDF -> $code"
+await_extraction "$PDF_ID"
+body_has '"extractionStatus":"DONE"'; body_has '"kind":"TEXT"'; body_has 'dien tich mieng dat'
+pass "PDF được đọc và ingest theo trang"
+expect 200 "Tìm kiếm nội dung tệp (không dấu)" GET "/api/v1/search?q=h%C3%ACnh%20thang"
+body_has "$PDF_ID"; body_has '"source":"ATTACHMENT"'
+code="$(upload "$PDF_ID" "$0")"
+[ "$code" = 415 ] && pass "Tệp không phải ảnh/PDF bị từ chối ($code)" || fail "Tệp lạ được nhận ($code)"
+if [ "$LLM_CONFIGURED" = false ]; then
+  expect 201 "Tạo bài tập từ ảnh" POST /api/v1/assignments '{"grade":7,"inputType":"IMAGE"}'
+  IMG_ID="$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' "$TMP/body" | head -1)"
+  code="$(upload "$IMG_ID" "$FIXTURES/sample-photo.png")"
+  [ "$code" = 202 ] && pass "Upload ảnh ($code)" || fail "Upload ảnh -> $code"
+  await_extraction "$IMG_ID"
+  body_has '"extractionStatus":"NEEDS_MANUAL_INPUT"'
+  pass "Chưa có AI: ảnh yêu cầu học sinh tự gõ, không bịa nội dung"
+else
+  pass "Bỏ qua upload ảnh (đã cấu hình AI, tránh tốn phí khi smoke test)"
+fi
+
+# 9. Đăng xuất
 expect 204 "Đăng xuất" POST /api/v1/auth/logout
 expect 401 "Session bị huỷ sau đăng xuất" GET /api/v1/me
 
