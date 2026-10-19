@@ -20,10 +20,12 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.aistudyguide.common.PageResponse;
 import com.aistudyguide.common.TextNormalizer;
-import com.aistudyguide.llm.LlmAvailability;
 import com.aistudyguide.progress.StepProgress;
 import com.aistudyguide.progress.StepProgressRepository;
 import com.aistudyguide.roadmap.Roadmap;
+import com.aistudyguide.roadmap.RoadmapDraft;
+import com.aistudyguide.roadmap.RoadmapGenerator;
+import com.aistudyguide.roadmap.RoadmapPersistenceService;
 import com.aistudyguide.roadmap.RoadmapRepository;
 import com.aistudyguide.roadmap.RoadmapStep;
 import com.aistudyguide.roadmap.RoadmapStepRepository;
@@ -52,7 +54,8 @@ public class AssignmentService {
     private final RoadmapRepository roadmaps;
     private final RoadmapStepRepository steps;
     private final StepProgressRepository progress;
-    private final LlmAvailability llm;
+    private final RoadmapGenerator roadmapGenerator;
+    private final RoadmapPersistenceService roadmapPersistence;
     private final AttachmentService attachmentService;
     private final AttachmentRepository attachments;
     private final ContentChunkStore chunks;
@@ -62,14 +65,16 @@ public class AssignmentService {
 
     public AssignmentService(AssignmentRepository assignments, RoadmapRepository roadmaps,
                              RoadmapStepRepository steps, StepProgressRepository progress,
-                             LlmAvailability llm, AttachmentService attachmentService,
+                             RoadmapGenerator roadmapGenerator, RoadmapPersistenceService roadmapPersistence,
+                             AttachmentService attachmentService,
                              AttachmentRepository attachments, ContentChunkStore chunks,
                              EmbeddingService embeddings, StorageCleanup storageCleanup) {
         this.assignments = assignments;
         this.roadmaps = roadmaps;
         this.steps = steps;
         this.progress = progress;
-        this.llm = llm;
+        this.roadmapGenerator = roadmapGenerator;
+        this.roadmapPersistence = roadmapPersistence;
         this.attachmentService = attachmentService;
         this.attachments = attachments;
         this.chunks = chunks;
@@ -186,14 +191,18 @@ public class AssignmentService {
      * Tạo roadmap. Phase 1 chỉ kiểm tra điều kiện đầu vào; việc gọi OpenRouter + validate schema/leakage
      * được thêm ở Phase 2. Không bao giờ trả roadmap giả.
      */
-    @Transactional(readOnly = true)
     public AssignmentDetail requestRoadmap(UUID userId, UUID assignmentId) {
         Assignment assignment = owned(userId, assignmentId);
         if (!assignment.isConfirmed()) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INPUT_NEEDS_CONFIRMATION",
                     "Em hãy kiểm tra và xác nhận lại nội dung đề bài nhé.");
         }
-        throw llm.unavailable();
+        if (roadmaps.findByAssignmentIdAndStatus(assignmentId, Roadmap.Status.ACTIVE).isPresent()) {
+            return get(userId, assignmentId);
+        }
+        RoadmapDraft draft = roadmapGenerator.generate(userId, assignment);
+        roadmapPersistence.save(userId, assignmentId, draft);
+        return get(userId, assignmentId);
     }
 
     @Transactional

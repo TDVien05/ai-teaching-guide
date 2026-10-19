@@ -87,6 +87,10 @@ public class Assignment {
         this.status = Status.CONFIRMED;
     }
 
+    public void markRoadmapReady() {
+        this.status = Status.ROADMAP_READY;
+    }
+
     public boolean isConfirmed() {
         return confirmedPromptText != null && status != Status.DRAFT;
     }

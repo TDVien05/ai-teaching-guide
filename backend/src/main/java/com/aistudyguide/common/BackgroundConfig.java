@@ -14,6 +14,18 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @EnableScheduling
 public class BackgroundConfig {
 
+    @Bean(name = "chatExecutor", destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor chatExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(3);
+        executor.setMaxPoolSize(3);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("chat-");
+        executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.initialize();
+        return executor;
+    }
+
     @Bean(name = "extractionExecutor", destroyMethod = "shutdown")
     public ThreadPoolTaskExecutor extractionExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

@@ -2,6 +2,7 @@ package com.aistudyguide.attachment;
 
 import com.aistudyguide.assignment.Assignment;
 import com.aistudyguide.assignment.AssignmentRepository;
+import com.aistudyguide.common.JobEventHub;
 import com.aistudyguide.attachment.AttachmentPage.Kind;
 import com.aistudyguide.attachment.AttachmentPage.TextMethod;
 import com.aistudyguide.attachment.VisionExtractor.Mode;
@@ -69,12 +70,14 @@ public class AttachmentProcessor {
     private final TransactionTemplate tx;
     private final Executor executor;
     private final UploadProperties uploadProperties;
+    private final JobEventHub events;
 
     public AttachmentProcessor(AttachmentRepository attachments, AttachmentPageRepository pages,
                                AssignmentRepository assignments, StorageService storage, VisionExtractor vision,
                                OpenRouterChatClient chat, ModelCapabilities capabilities, ContentChunkStore chunks,
                                EmbeddingService embeddings, AttachmentDrafts drafts, TransactionTemplate tx,
-                               @Qualifier("extractionExecutor") Executor executor, UploadProperties uploadProperties) {
+                               @Qualifier("extractionExecutor") Executor executor, UploadProperties uploadProperties,
+                               JobEventHub events) {
         this.attachments = attachments;
         this.pages = pages;
         this.assignments = assignments;
@@ -88,6 +91,7 @@ public class AttachmentProcessor {
         this.tx = tx;
         this.executor = executor;
         this.uploadProperties = uploadProperties;
+        this.events = events;
     }
 
     public void submit(UUID attachmentId) {
@@ -124,6 +128,9 @@ public class AttachmentProcessor {
             outcome = new Outcome(Attachment.ExtractionStatus.FAILED, List.of(), List.of(MSG_FAILED));
         }
         persist(attachmentId, assignment, outcome);
+        events.publish(assignment.getUserId(), "job", java.util.Map.of("type", "INGESTION",
+                "assignmentId", assignment.getId(), "attachmentId", attachmentId,
+                "status", outcome.status().name()));
         embeddings.requestBackfill();
     }
 

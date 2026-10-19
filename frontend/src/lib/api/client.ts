@@ -62,10 +62,18 @@ async function toApiError(res: Response): Promise<ApiError> {
   } catch {
     // body không phải JSON (ví dụ trang lỗi của proxy) -> dùng thông điệp mặc định
   }
+  const code = payload.code ?? `HTTP_${res.status}`;
+  const knownMessage = code === 'LLM_NOT_CONFIGURED'
+    ? 'Tính năng AI chưa được cấu hình. Em hãy nhờ người quản trị thiết lập OpenRouter nhé.'
+    : code === 'QUOTA_EXCEEDED'
+      ? 'Em đã dùng hết lượt hỏi AI hôm nay. Hãy thử lại vào ngày mai nhé.'
+      : code === 'AI_UNAVAILABLE'
+        ? 'Trợ giảng đang gặp sự cố. Em hãy thử lại sau ít phút nhé.'
+        : undefined;
   return new ApiError(
     res.status,
-    payload.code ?? `HTTP_${res.status}`,
-    payload.message ?? FALLBACK_MESSAGES[res.status] ?? 'Đã có lỗi xảy ra. Em thử lại sau nhé.',
+    code,
+    payload.message ?? knownMessage ?? FALLBACK_MESSAGES[res.status] ?? 'Đã có lỗi xảy ra. Em thử lại sau nhé.',
     payload.requestId ?? res.headers.get('x-request-id') ?? undefined,
     payload.fieldErrors,
   );

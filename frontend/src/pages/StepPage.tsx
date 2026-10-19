@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { QueryError } from '../components/QueryError';
+import { MarkdownContent } from '../components/MarkdownContent';
 import { StepStatusBadge } from '../components/StatusBadges';
-import { Alert, Button, Card, EmptyState, LoadingBlock, TextArea } from '../components/ui';
+import { Alert, Button, Card, EmptyState, LoadingBlock, Spinner, TextArea } from '../components/ui';
 import { useAssignment } from '../features/assignments/api';
 import { useSendFeedback, useSendMessage, useStepMessages } from '../features/chat/api';
 import { useUpdateStepProgress } from '../features/roadmaps/api';
@@ -14,9 +15,9 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   const mine = message.sender === 'STUDENT';
   return (
     <li className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-2 text-sm ${mine ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-900'}`}>
+      <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${mine ? 'bg-gradient-to-br from-teal-600 to-emerald-700 text-white' : 'border border-teal-900/10 bg-white text-slate-900'}`}>
         {/* Luôn render dạng text thuần — không render HTML từ AI hay học sinh. */}
-        <p className="whitespace-pre-wrap">{message.body}</p>
+        {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
         <p className={`mt-1 text-[11px] ${mine ? 'text-teal-100' : 'text-slate-500'}`}>
           {mine ? 'Em' : 'Trợ giảng'} · {formatDateTime(message.createdAt)}
         </p>
@@ -33,6 +34,26 @@ export function StepPage() {
   const progress = useUpdateStepProgress(id);
   const feedback = useSendFeedback();
   const [draft, setDraft] = useState('');
+  const [pendingJobId, setPendingJobId] = useState<string | null>(null);
+  const [jobError, setJobError] = useState('');
+  const completedJobs = useRef(new Set<string>());
+
+  useEffect(() => {
+    const listener = (event: Event) => {
+      const job = (event as CustomEvent<{ type?: string; stepId?: string; jobId?: string; status?: string; message?: string; code?: string }>).detail;
+      if (job.type !== 'STEP_CHAT' || job.stepId !== stepId) return;
+      if (job.jobId) completedJobs.current.add(job.jobId);
+      if (job.status === 'SUCCEEDED') {
+        setPendingJobId(null);
+        void messages.refetch();
+      } else if (job.status === 'FAILED') {
+        setPendingJobId(null);
+        setJobError(job.message ?? 'Trợ giảng đang gặp sự cố.');
+      }
+    };
+    window.addEventListener('study-guide-job', listener);
+    return () => window.removeEventListener('study-guide-job', listener);
+  }, [stepId, messages.refetch]);
 
   if (assignment.isPending) return <LoadingBlock />;
   if (assignment.isError) return <QueryError error={assignment.error} onRetry={() => assignment.refetch()} />;
@@ -52,13 +73,14 @@ export function StepPage() {
   const completed = step.status === 'COMPLETED_BY_STUDENT';
 
   function submit(message: string, requestHint: boolean) {
-    // Giữ nguyên bản nháp nếu gửi lỗi (ví dụ AI chưa cấu hình) để em không mất phần đã viết.
-    send.mutate({ message, requestHint }, { onSuccess: () => setDraft('') });
+    if (send.isPending || pendingJobId) return;
+    setJobError('');
+    send.mutate({ message, requestHint }, { onSuccess: ({ jobId }) => { setDraft(''); setPendingJobId(completedJobs.current.has(jobId) ? null : jobId); void messages.refetch(); } });
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (draft.trim()) submit(draft.trim(), false);
+    if (draft.trim() && !send.isPending && !pendingJobId) submit(draft.trim(), false);
   }
 
   return (
@@ -138,17 +160,19 @@ export function StepPage() {
             hint="Viết suy nghĩ hoặc phần em đã làm. Không cần ghi thông tin cá nhân."
             value={draft}
             maxLength={2000}
+            disabled={send.isPending || Boolean(pendingJobId)}
             onChange={(e) => setDraft(e.target.value)}
           />
-          {send.isError && <Alert tone="error">{errorMessage(send.error)}</Alert>}
+          {(send.isError || jobError) && <Alert tone="error">{jobError || errorMessage(send.error)}</Alert>}
+          {pendingJobId && <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-slate-500"><Spinner small /> Trợ giảng đang suy nghĩ và soạn câu trả lời. Em có thể chuyển tab, câu trả lời sẽ tự cập nhật khi xong.</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" loading={send.isPending} disabled={!draft.trim()}>
+            <Button type="submit" loading={send.isPending} disabled={!draft.trim() || Boolean(pendingJobId)}>
               Gửi
             </Button>
             <Button
               type="button"
               variant="secondary"
-              disabled={send.isPending}
+              disabled={send.isPending || Boolean(pendingJobId)}
               onClick={() => submit(draft.trim() || 'Em cần thêm gợi ý cho bước này.', true)}
             >
               Gợi ý thêm
@@ -156,7 +180,7 @@ export function StepPage() {
             <Button
               type="button"
               variant="ghost"
-              disabled={send.isPending}
+              disabled={send.isPending || Boolean(pendingJobId)}
               onClick={() => submit('Mình chưa biết bắt đầu', false)}
             >
               Mình chưa biết bắt đầu

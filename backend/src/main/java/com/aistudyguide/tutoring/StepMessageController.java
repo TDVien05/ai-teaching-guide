@@ -2,7 +2,10 @@ package com.aistudyguide.tutoring;
 
 import com.aistudyguide.common.ApiException;
 import com.aistudyguide.common.PageResponse;
-import com.aistudyguide.llm.LlmAvailability;
+import com.aistudyguide.assignment.Assignment;
+import com.aistudyguide.assignment.AssignmentRepository;
+import com.aistudyguide.common.JobEventHub;
+import com.aistudyguide.roadmap.RoadmapRepository;
 import com.aistudyguide.roadmap.RoadmapStepRepository;
 import com.aistudyguide.security.AppUserPrincipal;
 import jakarta.validation.Valid;
@@ -11,9 +14,12 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.ResponseEntity;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Chat theo bước. Phase 1: đọc lịch sử + kiểm tra đầu vào; tạo phản hồi AI (GUIDE_STEP) ở Phase 3.
+ * Chat theo bước bài tập.
  */
 @RestController
 @RequestMapping("/api/v1/steps")
@@ -47,14 +53,21 @@ public class StepMessageController {
     private final RoadmapStepRepository steps;
     private final ConversationRepository conversations;
     private final MessageRepository messages;
-    private final LlmAvailability llm;
+    private final RoadmapRepository roadmaps;
+    private final AssignmentRepository assignments;
+    private final StepChatWorker worker;
+    private final JobEventHub events;
 
     public StepMessageController(RoadmapStepRepository steps, ConversationRepository conversations,
-                                 MessageRepository messages, LlmAvailability llm) {
+                                 MessageRepository messages, RoadmapRepository roadmaps,
+                                 AssignmentRepository assignments, StepChatWorker worker, JobEventHub events) {
         this.steps = steps;
         this.conversations = conversations;
         this.messages = messages;
-        this.llm = llm;
+        this.roadmaps = roadmaps;
+        this.assignments = assignments;
+        this.worker = worker;
+        this.events = events;
     }
 
     @GetMapping("/{stepId}/messages")
@@ -72,9 +85,35 @@ public class StepMessageController {
     }
 
     @PostMapping("/{stepId}/messages")
-    public MessageView send(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID stepId,
+    @Transactional
+    public ResponseEntity<JobAccepted> send(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID stepId,
                             @Valid @RequestBody SendMessageRequest request) {
-        steps.findOwned(stepId, principal.getId()).orElseThrow(ApiException::notFound);
-        throw llm.unavailable();
+        UUID userId = principal.getId();
+        var step = steps.findOwned(stepId, userId).orElseThrow(ApiException::notFound);
+        var roadmap = roadmaps.findById(step.getRoadmapId()).orElseThrow(ApiException::notFound);
+        Assignment assignment = assignments.findByIdAndUserId(roadmap.getAssignmentId(), userId)
+                .orElseThrow(ApiException::notFound);
+        var conversation = conversations.findByStepId(stepId)
+                .orElseGet(() -> conversations.saveAndFlush(new Conversation(assignment.getId(), stepId)));
+        Message studentMessage = messages.saveAndFlush(new Message(conversation.getId(), Message.Sender.STUDENT,
+                request.message(), request.requestHint() ? Message.FeedbackType.HINT : Message.FeedbackType.QUESTION, null));
+        UUID jobId = UUID.randomUUID();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                try {
+                    events.publish(userId, "job", java.util.Map.of("type", "STEP_CHAT", "jobId", jobId,
+                            "stepId", stepId, "status", "QUEUED"));
+                    worker.queue(userId, stepId, conversation.getId(), studentMessage.getId(), request.message(),
+                            request.requestHint(), jobId);
+                } catch (java.util.concurrent.RejectedExecutionException e) {
+                    events.publish(userId, "job", java.util.Map.of("type", "STEP_CHAT", "jobId", jobId,
+                            "stepId", stepId, "status", "FAILED", "code", "JOB_QUEUE_FULL",
+                            "message", "Trợ giảng đang bận. Em thử gửi lại sau nhé."));
+                }
+            }
+        });
+        return ResponseEntity.accepted().body(new JobAccepted(jobId));
     }
+
+    public record JobAccepted(UUID jobId) { }
 }

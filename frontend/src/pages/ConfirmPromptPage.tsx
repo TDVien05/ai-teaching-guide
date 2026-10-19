@@ -38,6 +38,15 @@ export function ConfirmPromptPage() {
   const processing = extraction.data?.processing ?? false;
 
   useEffect(() => {
+    const onJob = (event: Event) => {
+      const job = (event as CustomEvent<{ type?: string; assignmentId?: string }>).detail;
+      if (job.type === 'INGESTION' && job.assignmentId === id) void extraction.refetch();
+    };
+    window.addEventListener('study-guide-job', onJob);
+    return () => window.removeEventListener('study-guide-job', onJob);
+  }, [id, extraction.refetch]);
+
+  useEffect(() => {
     if (!initialised && assignment.data) {
       setSubject(assignment.data.subject ?? '');
       setGrade(assignment.data.grade);

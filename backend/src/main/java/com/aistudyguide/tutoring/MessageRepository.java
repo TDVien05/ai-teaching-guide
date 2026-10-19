@@ -8,4 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     Page<Message> findByConversationIdOrderByCreatedAtAsc(UUID conversationId, Pageable pageable);
+
+    java.util.List<Message> findByConversationIdOrderByCreatedAtAsc(UUID conversationId);
 }

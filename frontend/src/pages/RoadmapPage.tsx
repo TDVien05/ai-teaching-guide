@@ -5,7 +5,7 @@ import { AssignmentStatusBadge, StepStatusBadge } from '../components/StatusBadg
 import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader } from '../components/ui';
 import { useAssignment, useDeleteAssignment } from '../features/assignments/api';
 import { useCreateRoadmap } from '../features/roadmaps/api';
-import { errorMessage } from '../lib/api/client';
+import { ApiError, errorMessage } from '../lib/api/client';
 import { UNKNOWN_SUBJECT } from '../lib/constants';
 import { formatDate } from '../lib/format';
 
@@ -99,8 +99,19 @@ export function RoadmapPage() {
         )
       )}
       {createRoadmap.isError && (
-        <Alert tone="error" title="Chưa tạo được lộ trình">
-          {errorMessage(createRoadmap.error)}
+        <Alert
+          tone={createRoadmap.error instanceof ApiError && createRoadmap.error.code === 'ROADMAP_NEEDS_CLARIFICATION' ? 'warning' : 'error'}
+          title={createRoadmap.error instanceof ApiError && createRoadmap.error.code === 'ROADMAP_NEEDS_CLARIFICATION' ? 'Cần làm rõ đề bài' : 'Chưa tạo được lộ trình'}
+        >
+          <div className="flex flex-col items-start gap-3">
+            <p>{errorMessage(createRoadmap.error)}</p>
+            {createRoadmap.error instanceof ApiError && createRoadmap.error.code === 'ROADMAP_NEEDS_CLARIFICATION' && (
+              <Link to={`/assignments/${a.id}/confirm`} className="font-semibold underline">Bổ sung hoặc sửa đề bài</Link>
+            )}
+            {createRoadmap.error instanceof ApiError && createRoadmap.error.code !== 'ROADMAP_NEEDS_CLARIFICATION' && (
+              <Button variant="secondary" onClick={() => createRoadmap.mutate()}>Thử tạo lại</Button>
+            )}
+          </div>
         </Alert>
       )}
 

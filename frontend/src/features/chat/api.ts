@@ -17,7 +17,7 @@ export function useSendMessage(stepId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { message: string; requestHint: boolean }) =>
-      api<ChatMessage>(`/steps/${encodeURIComponent(stepId)}/messages`, { method: 'POST', body: input }),
+      api<{ jobId: string }>(`/steps/${encodeURIComponent(stepId)}/messages`, { method: 'POST', body: input }),
     onSuccess: () => qc.invalidateQueries({ queryKey: messageKeys.step(stepId) }),
   });
 }
@@ -26,5 +26,12 @@ export function useSendFeedback() {
   return useMutation({
     mutationFn: (input: { category: FeedbackCategory; assignmentId?: string; stepId?: string; comment?: string }) =>
       api<{ id: string; message: string }>('/feedback', { method: 'POST', body: input }),
+  });
+}
+
+export function useSendGeneralMessage() {
+  return useMutation({
+    mutationFn: (input: { message: string; history: { role: 'STUDENT' | 'TUTOR'; content: string }[]; conversationId?: string }) =>
+      api<{ jobId: string }>('/chat', { method: 'POST', body: input }),
   });
 }

@@ -82,16 +82,17 @@ public final class PdfInspector implements AutoCloseable {
     }
 
     private static final Set<COSName> ACTIVE_KEYS = Set.of(
-            COSName.getPDFName("JS"), COSName.getPDFName("JavaScript"), COSName.getPDFName("EmbeddedFiles"),
-            COSName.getPDFName("EmbeddedFile"), COSName.getPDFName("RichMedia"), COSName.getPDFName("XFA"),
+            COSName.getPDFName("JS"), COSName.getPDFName("JavaScript"), COSName.getPDFName("RichMedia"), COSName.getPDFName("XFA"),
             COSName.getPDFName("Launch"));
+    private static final COSName EMBEDDED_FILES = COSName.getPDFName("EmbeddedFiles");
     private static final Set<COSName> ACTIVE_ACTIONS = Set.of(
             COSName.getPDFName("JavaScript"), COSName.getPDFName("Launch"), COSName.getPDFName("RichMediaExecute"),
             COSName.getPDFName("ImportData"));
 
     /**
      * Duyệt mọi object (kể cả object nằm trong object stream đã nén, nơi quét chuỗi thô không thấy) để tìm
-     * JavaScript, Launch, tệp nhúng, RichMedia, XFA.
+     * JavaScript, Launch, tệp nhúng thông thường, RichMedia, XFA. Bỏ qua embedded file spec chỉ thuộc
+     * Associated Files C2PA Content Credentials, vốn là metadata nguồn gốc của PDF.
      */
     public boolean hasActiveContent() {
         COSDocument cos = document.getDocument();
@@ -99,10 +100,20 @@ public final class PdfInspector implements AutoCloseable {
             COSObject object = cos.getObjectFromPool(key);
             COSBase base = object == null ? null : object.getObject();
             if (base instanceof COSDictionary dict) {
+                if (COSName.getPDFName("EmbeddedFile").equals(dict.getCOSName(COSName.TYPE))
+                        && !isC2paCredential(dict)) {
+                    return true;
+                }
                 for (COSName k : dict.keySet()) {
+                    if (COSName.getPDFName("EmbeddedFile").equals(k) && isC2paCredential(dict)) {
+                        continue;
+                    }
                     if (ACTIVE_KEYS.contains(k)) {
                         return true;
                     }
+                }
+                if (dict.containsKey(EMBEDDED_FILES) && !containsOnlyC2paCredentials(dict)) {
+                    return true;
                 }
                 COSName action = dict.getCOSName(COSName.S);
                 if (action != null && ACTIVE_ACTIONS.contains(action)) {
@@ -111,6 +122,31 @@ public final class PdfInspector implements AutoCloseable {
             }
         }
         return false;
+    }
+
+    private static boolean isC2paCredential(COSDictionary streamDictionary) {
+        COSBase subtype = streamDictionary.getDictionaryObject(COSName.SUBTYPE);
+        return subtype instanceof COSName name && "application/c2pa".equals(name.getName());
+    }
+
+    private static boolean containsOnlyC2paCredentials(COSDictionary namesDictionary) {
+        COSBase embedded = namesDictionary.getDictionaryObject(EMBEDDED_FILES);
+        if (!(embedded instanceof COSDictionary embeddedNames)) return false;
+        COSBase names = embeddedNames.getDictionaryObject(COSName.getPDFName("Names"));
+        if (!(names instanceof org.apache.pdfbox.cos.COSArray array) || array.size() == 0 || array.size() % 2 != 0) return false;
+        for (int i = 1; i < array.size(); i += 2) {
+            COSBase spec = array.getObject(i);
+            if (!(spec instanceof COSDictionary fileSpec)
+                    || !"C2PA_Manifest".equals(fileSpec.getNameAsString(COSName.getPDFName("AFRelationship")))) {
+                return false;
+            }
+            COSBase ef = fileSpec.getDictionaryObject(COSName.getPDFName("EF"));
+            if (!(ef instanceof COSDictionary embeddedFiles)
+                    || !isC2paCredential(embeddedFiles.getCOSDictionary(COSName.getPDFName("F")))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public PageAnalysis analyze(int pageIndex) throws IOException {

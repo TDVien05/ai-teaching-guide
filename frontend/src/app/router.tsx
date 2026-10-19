@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 import { ConfirmPromptPage } from '../pages/ConfirmPromptPage';
+import { AssignmentsPage } from '../pages/AssignmentsPage';
 import { CreateAssignmentPage } from '../pages/CreateAssignmentPage';
 import { DashboardPage } from '../pages/DashboardPage';
 import { LoginPage } from '../pages/LoginPage';
@@ -29,6 +30,7 @@ export const routes = [
         element: <RequireAuth />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/assignments', element: <AssignmentsPage /> },
           { path: '/assignments/new', element: <CreateAssignmentPage /> },
           { path: '/assignments/:id/confirm', element: <ConfirmPromptPage /> },
           { path: '/assignments/:id', element: <RoadmapPage /> },

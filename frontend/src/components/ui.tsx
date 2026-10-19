@@ -4,9 +4,9 @@ import { useId } from 'react';
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 const VARIANT: Record<Variant, string> = {
-  primary: 'bg-teal-700 text-white hover:bg-teal-800 disabled:bg-teal-700/50',
-  secondary: 'bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 disabled:text-slate-400',
-  danger: 'bg-rose-700 text-white hover:bg-rose-800 disabled:bg-rose-700/50',
+  primary: 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-sm hover:brightness-105 disabled:from-teal-600/50 disabled:to-emerald-600/50',
+  secondary: 'border border-teal-900/10 bg-white text-slate-800 shadow-sm hover:bg-teal-50/60 disabled:text-slate-400',
+  danger: 'bg-rose-700 text-white shadow-sm hover:bg-rose-800 disabled:bg-rose-700/50',
   ghost: 'text-teal-800 hover:bg-teal-50 disabled:text-slate-400',
 };
 
@@ -23,7 +23,7 @@ export function Button({
       {...rest}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${VARIANT[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed ${VARIANT[variant]} ${className}`}
     >
       {loading && <Spinner small />}
       {children}
@@ -64,7 +64,7 @@ function FieldShell({ label, hint, error, children }: FieldShellProps) {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 aria-[invalid=true]:border-rose-600';
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-100 aria-[invalid=true]:border-rose-600';
 
 export function TextField({
   label,
@@ -157,7 +157,7 @@ export function LoadingBlock({ label = 'Đang tải...' }: { label?: string }) {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
+    <div className="rounded-2xl border border-dashed border-teal-900/15 bg-white px-6 py-12 text-center shadow-sm">
       <p className="text-base font-semibold text-slate-800">{title}</p>
       {children && <div className="mt-2 text-sm text-slate-600">{children}</div>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -169,8 +169,8 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-slate-600">{description}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+        {description && <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>}
       </div>
       {action}
     </div>
@@ -178,7 +178,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-teal-900/10 bg-white p-4 shadow-[0_10px_32px_-26px_rgba(15,78,76,0.5)] sm:p-6 ${className}`}>{children}</section>;
 }
 
 export function Badge({ children, tone = 'slate' }: { children: ReactNode; tone?: 'slate' | 'teal' | 'amber' | 'emerald' }) {

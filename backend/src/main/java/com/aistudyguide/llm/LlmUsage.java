@@ -16,7 +16,7 @@ import org.hibernate.annotations.CreationTimestamp;
 @Table(name = "llm_usage")
 public class LlmUsage {
 
-    public enum Task { ROADMAP, GUIDE_STEP, EXTRACTION, EMBEDDING }
+    public enum Task { ROADMAP, GUIDE_STEP, GENERAL_CHAT, EXTRACTION, EMBEDDING }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
