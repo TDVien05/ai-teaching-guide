@@ -1,0 +1,60 @@
+package com.aistudyguide.security;
+
+import com.aistudyguide.auth.User;
+import java.io.Serial;
+import java.io.Serializable;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+
+/** Principal lưu trong session. Chỉ giữ id và username, không giữ PII khác. */
+public final class AppUserPrincipal implements UserDetails, Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+    private static final List<GrantedAuthority> STUDENT = List.of(new SimpleGrantedAuthority("ROLE_STUDENT"));
+
+    private final UUID id;
+    private final String username;
+    private final transient String passwordHash;
+    private final boolean enabled;
+
+    public AppUserPrincipal(UUID id, String username, String passwordHash, boolean enabled) {
+        this.id = id;
+        this.username = username;
+        this.passwordHash = passwordHash;
+        this.enabled = enabled;
+    }
+
+    public static AppUserPrincipal from(User user) {
+        return new AppUserPrincipal(user.getId(), user.getUsername(), user.getPasswordHash(),
+                user.getStatus() == User.Status.ACTIVE && user.getPasswordHash() != null);
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    @Override
+    public Collection<? extends GrantedAuthority> getAuthorities() {
+        return STUDENT;
+    }
+
+    @Override
+    public String getPassword() {
+        return passwordHash;
+    }
+
+    @Override
+    public String getUsername() {
+        return username;
+    }
+
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
+}

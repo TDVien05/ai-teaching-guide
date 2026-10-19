@@ -1,0 +1,15 @@
+# Profile cho Docker Compose: mọi giá trị đến từ biến môi trường do compose.yaml truyền vào.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+
+app:
+  upload:
+    dir: ${UPLOAD_DIR:/app/uploads}
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN

@@ -1,0 +1,135 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { QueryError } from '../components/QueryError';
+import { AssignmentStatusBadge, StepStatusBadge } from '../components/StatusBadges';
+import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader } from '../components/ui';
+import { useAssignment, useDeleteAssignment } from '../features/assignments/api';
+import { useCreateRoadmap } from '../features/roadmaps/api';
+import { errorMessage } from '../lib/api/client';
+import { UNKNOWN_SUBJECT } from '../lib/constants';
+import { formatDate } from '../lib/format';
+
+export function RoadmapPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const assignment = useAssignment(id);
+  const createRoadmap = useCreateRoadmap(id);
+  const deleteAssignment = useDeleteAssignment();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  if (assignment.isPending) return <LoadingBlock />;
+  if (assignment.isError) return <QueryError error={assignment.error} onRetry={() => assignment.refetch()} />;
+  const a = assignment.data;
+  const roadmap = a.roadmap;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={a.title}
+        description={`${a.subject ?? UNKNOWN_SUBJECT} · Lớp ${a.grade} · Tạo ngày ${formatDate(a.createdAt)}`}
+        action={<AssignmentStatusBadge status={a.status} />}
+      />
+
+      <Card>
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Xem đề bài</summary>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+            {a.confirmedPromptText ?? a.draftPromptText}
+          </p>
+          <Link to={`/assignments/${a.id}/confirm`} className="mt-3 inline-block text-sm font-semibold text-teal-800 underline">
+            Sửa đề bài
+          </Link>
+        </details>
+      </Card>
+
+      {a.status === 'DRAFT' && (
+        <Alert tone="warning" title="Em chưa xác nhận đề bài">
+          <Link to={`/assignments/${a.id}/confirm`} className="font-semibold underline">
+            Kiểm tra và xác nhận đề
+          </Link>{' '}
+          trước khi tạo lộ trình nhé.
+        </Alert>
+      )}
+
+      {roadmap ? (
+        <Card>
+          <h2 className="text-lg font-semibold">Mục tiêu</h2>
+          <p className="mt-1 text-slate-700">{roadmap.learningGoal}</p>
+          <h2 className="mt-6 text-lg font-semibold">Các bước em sẽ làm</h2>
+          <ol className="mt-3 flex flex-col gap-2">
+            {roadmap.steps.map((s) => (
+              <li key={s.id}>
+                <Link
+                  to={`/assignments/${a.id}/steps/${s.id}`}
+                  className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 hover:border-teal-400"
+                >
+                  <span
+                    aria-hidden
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                      s.status === 'COMPLETED_BY_STUDENT' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {s.status === 'COMPLETED_BY_STUDENT' ? '✓' : s.order}
+                  </span>
+                  <span className="flex-1">
+                    <span className="block font-medium text-slate-900">{s.title}</span>
+                    <span className="block text-sm text-slate-600">{s.objective}</span>
+                  </span>
+                  <StepStatusBadge status={s.status} />
+                </Link>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-4 text-xs text-slate-500">
+            “Em đã hoàn thành” là do em tự đánh dấu, không phải AI chấm đúng/sai.
+          </p>
+        </Card>
+      ) : (
+        a.status !== 'DRAFT' && (
+          <EmptyState
+            title="Chưa có lộ trình cho bài này"
+            action={
+              <Button loading={createRoadmap.isPending} onClick={() => createRoadmap.mutate()}>
+                Tạo lộ trình học
+              </Button>
+            }
+          >
+            AI sẽ chia bài thành các bước nhỏ để em tự làm — không đưa đáp án.
+          </EmptyState>
+        )
+      )}
+      {createRoadmap.isError && (
+        <Alert tone="error" title="Chưa tạo được lộ trình">
+          {errorMessage(createRoadmap.error)}
+        </Alert>
+      )}
+
+      <Card className="border-rose-200">
+        {confirmDelete ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-slate-800">
+              Xoá bài này sẽ xoá cả lộ trình, tiến độ và tin nhắn liên quan. Không thể khôi phục.
+            </p>
+            {deleteAssignment.isError && <Alert tone="error">{errorMessage(deleteAssignment.error)}</Alert>}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="danger"
+                loading={deleteAssignment.isPending}
+                onClick={() => deleteAssignment.mutate(a.id, { onSuccess: () => navigate('/', { replace: true }) })}
+              >
+                Xoá vĩnh viễn
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmDelete(false)}>
+                Không xoá
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button variant="ghost" className="text-rose-700" onClick={() => setConfirmDelete(true)}>
+            Xoá bài tập này
+          </Button>
+        )}
+      </Card>
+    </div>
+  );
+}

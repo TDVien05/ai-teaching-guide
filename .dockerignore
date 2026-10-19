@@ -1,0 +1,7 @@
+# Build contexts are ./backend and ./frontend; this file only guards accidental root-context builds.
+.git
+.env
+**/node_modules
+**/target
+**/dist
+uploads

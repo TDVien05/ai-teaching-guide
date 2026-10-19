@@ -1,0 +1,117 @@
+// HTTP client dùng chung. Base URL tương đối /api/v1 (cùng origin qua Nginx), cookie session HttpOnly,
+// CSRF: đọc cookie XSRF-TOKEN và gửi lại qua header X-XSRF-TOKEN cho mọi thao tác ghi.
+
+export const API_BASE = '/api/v1';
+const CSRF_COOKIE = 'XSRF-TOKEN';
+const CSRF_HEADER = 'X-XSRF-TOKEN';
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly requestId?: string;
+  readonly fieldErrors?: Record<string, string>;
+
+  constructor(status: number, code: string, message: string, requestId?: string, fieldErrors?: Record<string, string>) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.requestId = requestId;
+    this.fieldErrors = fieldErrors;
+  }
+}
+
+const FALLBACK_MESSAGES: Record<number, string> = {
+  400: 'Dữ liệu gửi lên chưa hợp lệ.',
+  401: 'Em cần đăng nhập để tiếp tục.',
+  403: 'Em không có quyền thực hiện thao tác này.',
+  404: 'Không tìm thấy nội dung em yêu cầu.',
+  413: 'Tệp quá lớn. Em hãy chọn tệp nhỏ hơn nhé.',
+  422: 'Em hãy kiểm tra và xác nhận lại nội dung đề bài nhé.',
+  429: 'Em đã dùng hết lượt cho hôm nay hoặc thao tác quá nhanh. Thử lại sau nhé.',
+  502: 'Hệ thống AI đang tạm gián đoạn. Bài của em vẫn được lưu.',
+  503: 'Hệ thống đang tạm gián đoạn. Em thử lại sau ít phút nhé.',
+};
+
+export function readCookie(name: string): string | undefined {
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) return decodeURIComponent(trimmed.slice(prefix.length));
+  }
+  return undefined;
+}
+
+async function refreshCsrfToken(): Promise<void> {
+  await fetch(`${API_BASE}/auth/csrf`, { credentials: 'same-origin' });
+}
+
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+
+export interface RequestOptions {
+  method?: Method;
+  body?: unknown;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  let payload: { code?: string; message?: string; requestId?: string; fieldErrors?: Record<string, string> } = {};
+  try {
+    if (res.headers.get('content-type')?.includes('application/json')) payload = await res.json();
+  } catch {
+    // body không phải JSON (ví dụ trang lỗi của proxy) -> dùng thông điệp mặc định
+  }
+  return new ApiError(
+    res.status,
+    payload.code ?? `HTTP_${res.status}`,
+    payload.message ?? FALLBACK_MESSAGES[res.status] ?? 'Đã có lỗi xảy ra. Em thử lại sau nhé.',
+    payload.requestId ?? res.headers.get('x-request-id') ?? undefined,
+    payload.fieldErrors,
+  );
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? 'GET';
+  const isWrite = method !== 'GET';
+  if (isWrite && !readCookie(CSRF_COOKIE)) await refreshCsrfToken();
+
+  const send = () =>
+    fetch(`${API_BASE}${path}`, {
+      method,
+      credentials: 'same-origin',
+      signal: options.signal,
+      headers: {
+        Accept: 'application/json',
+        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(isWrite ? { [CSRF_HEADER]: readCookie(CSRF_COOKIE) ?? '' } : {}),
+        ...options.headers,
+      },
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+
+  let res: Response;
+  try {
+    res = await send();
+    if (isWrite && res.status === 403) {
+      const err = await toApiError(res.clone());
+      if (err.code === 'CSRF_INVALID') {
+        // Token hết hạn/đã xoay vòng sau đăng nhập: lấy token mới và thử lại đúng một lần.
+        await refreshCsrfToken();
+        res = await send();
+      }
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    throw new ApiError(0, 'NETWORK_ERROR', 'Không kết nối được máy chủ. Em kiểm tra mạng rồi thử lại nhé.');
+  }
+
+  if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return 'Đã có lỗi xảy ra. Em thử lại sau nhé.';
+}

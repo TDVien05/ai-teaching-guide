@@ -1,0 +1,73 @@
+server:
+  port: 8080
+  shutdown: graceful
+  servlet:
+    session:
+      timeout: 12h
+      cookie:
+        name: SG_SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: ai-study-guide
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/studyguide}
+    username: ${DATABASE_USERNAME:studyguide}
+    password: ${DATABASE_PASSWORD:local-dev-only-change-me}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_FILE_MB:10}MB
+      max-request-size: 11MB
+  jackson:
+    default-property-inclusion: always
+    time-zone: UTC
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    # Readiness KHÔNG phụ thuộc OpenRouter (PROJECT.md §17.1)
+    readinessstate:
+      enabled: true
+
+app:
+  default-locale: ${APP_DEFAULT_LOCALE:vi-VN}
+  upload:
+    dir: ${UPLOAD_DIR:./uploads}
+    max-file-mb: ${UPLOAD_MAX_FILE_MB:10}
+    max-pdf-pages: ${UPLOAD_MAX_PDF_PAGES:10}
+  llm:
+    # Rỗng là hợp lệ: ứng dụng vẫn khởi động, endpoint AI trả 503 LLM_NOT_CONFIGURED.
+    api-key: ${OPENROUTER_API_KEY:}
+    model: ${OPENROUTER_MODEL:}
+    base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
+    request-timeout-seconds: ${LLM_REQUEST_TIMEOUT_SECONDS:45}
+    max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:1200}
+    max-requests-per-user-per-day: ${LLM_MAX_REQUESTS_PER_USER_PER_DAY:30}
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
