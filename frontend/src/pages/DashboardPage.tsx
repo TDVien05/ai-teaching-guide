@@ -26,7 +26,13 @@ export function DashboardPage() {
     if (activeStoreKey !== storeKey) return;
     saveChatStore(storeKey, chatStore);
     const conversation = conversationRef.current;
-    if (conversation) conversation.scrollTo({ top: conversation.scrollHeight, behavior: 'smooth' });
+    if (conversation) {
+      if (typeof conversation.scrollTo === 'function') {
+        conversation.scrollTo({ top: conversation.scrollHeight, behavior: 'smooth' });
+      } else {
+        conversation.scrollTop = conversation.scrollHeight;
+      }
+    }
   }, [chatStore, storeKey, activeStoreKey]);
 
   useEffect(() => {

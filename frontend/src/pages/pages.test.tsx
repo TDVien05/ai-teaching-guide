@@ -33,8 +33,8 @@ describe('routing & pages', () => {
     await userEvent.type(screen.getByLabelText('Mật khẩu'), 'matkhau-an-toan');
     await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByRole('heading', { name: 'Bài tập của em' })).toBeInTheDocument();
-    expect(await screen.findByText('Em chưa có bài tập nào')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hôm nay em muốn học gì?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tin nhắn cho trợ giảng')).toBeInTheDocument();
   });
 
   it('shows the backend error message when login fails', async () => {
@@ -98,28 +98,14 @@ describe('routing & pages', () => {
     expect(screen.getByRole('button', { name: 'Em đã kiểm tra, xác nhận đề' })).toBeEnabled();
   });
 
-  it('dashboard search shows matches from uploaded files', async () => {
+  it('lets students chat without uploading an assignment', async () => {
     mockFetch({
       'GET /api/v1/me': () => jsonResponse(user),
-      'GET /api/v1/assignments': () => jsonResponse({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }),
-      'GET /api/v1/search': (url) => {
-        expect(new URL(url, 'http://x').searchParams.get('q')).toBe('tam giac');
-        return jsonResponse({
-          query: 'tam giac', mode: 'HYBRID',
-          hits: [{
-            assignmentId: 'a3', title: 'Hình học tuần 5', subject: 'Toán', grade: 8, status: 'CONFIRMED',
-            updatedAt: '2026-10-01T00:00:00Z', source: 'ATTACHMENT', pageNumber: 2, contentType: 'FIGURE',
-            snippet: '- Tam giác ABC vuông tại A', matchedBy: ['KEYWORD', 'SEMANTIC'], score: 0.03,
-          }],
-        });
-      },
     });
     renderRoute('/');
-    await userEvent.type(await screen.findByLabelText('Tìm trong bài tập của em'), 'tam giac');
-    expect(await screen.findByText('Hình học tuần 5')).toBeInTheDocument();
-    expect(screen.getByText('Tệp · trang 2')).toBeInTheDocument();
-    expect(screen.getByText('Mô tả hình')).toBeInTheDocument();
-    expect(screen.getByText(/tìm theo từ khoá và theo nghĩa/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hôm nay em muốn học gì?' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tin nhắn cho trợ giảng')).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Gửi tin nhắn' })).toBeDisabled();
   });
 
   it('roadmap page surfaces LLM_NOT_CONFIGURED without inventing a roadmap', async () => {

@@ -109,7 +109,7 @@ class ProgressAndStatisticsIT extends IntegrationTestBase {
     }
 
     @Test
-    void chatWithoutLlmReturns503AndFeedbackIsStored() throws Exception {
+    void chatWithoutLlmIsAcceptedAsBackgroundJobAndFeedbackIsStored() throws Exception {
         MockHttpSession session = registerAndLogin(uniqueUsername("chat"));
         UUID assignmentId = createTextAssignment(session, "Đề cho kiểm thử chat.");
         UUID step = seedRoadmap(assignmentId).get(0).getId();
@@ -117,8 +117,8 @@ class ProgressAndStatisticsIT extends IntegrationTestBase {
         mvc.perform(post("/api/v1/steps/{id}/messages", step).with(csrf()).session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Em chưa biết nên chọn công thức nào\",\"requestHint\":true}"))
-                .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("LLM_NOT_CONFIGURED"));
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.jobId").isNotEmpty());
 
         mvc.perform(post("/api/v1/feedback").with(csrf()).session(session)
                         .contentType(MediaType.APPLICATION_JSON)

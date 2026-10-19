@@ -88,7 +88,7 @@ export function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/v1/jobs/events', { withCredentials: true });
     const onJob = (event: MessageEvent<string>) => {
       try {
