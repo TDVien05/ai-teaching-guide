@@ -35,5 +35,6 @@ public class AttachmentDrafts {
                 .filter(t -> t != null && !t.isBlank())
                 .collect(Collectors.joining("\n\n"));
         assignment.setDraftPromptText(draft.isBlank() ? null : draft);
+        assignments.saveAndFlush(assignment);
     }
 }
