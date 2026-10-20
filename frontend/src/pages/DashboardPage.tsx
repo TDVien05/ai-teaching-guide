@@ -139,7 +139,6 @@ export function DashboardPage() {
         <div ref={conversationRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-[#f5fafb] to-white">
           {messages.length === 0 ? (
             <div className="w-full px-5 py-12 text-left sm:px-8 lg:px-12">
-              <div className="mb-5"><TutorIcon className="h-16 w-16" /></div>
               <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Hôm nay em muốn học gì?</h1>
               <p className="mt-3 text-sm leading-6 text-slate-500">Đặt câu hỏi về bất kỳ môn học nào. Không cần tải bài tập lên — trợ giảng sẽ cùng em tìm hiểu từng bước.</p>
               <div className="mt-7 grid gap-2 text-left sm:grid-cols-2">
