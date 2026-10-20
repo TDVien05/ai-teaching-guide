@@ -50,13 +50,16 @@ jobs:
           docker compose up --build -d --wait --wait-timeout 300
           docker compose ps
       - name: Smoke test
-        run: sh infra/scripts/smoke.sh
+        id: smoke
+        run: |
+          sh infra/scripts/smoke.sh | tee /tmp/smoke_out.txt
+          USERNAME=$(sed -n 's/.*SMOKE_USER=\([^ ]*\).*/\1/p' /tmp/smoke_out.txt | head -1)
+          echo "smoke_user=$USERNAME" >> "$GITHUB_OUTPUT"
       - name: Persistence after restart
         run: |
-          USERNAME=$(sh infra/scripts/smoke.sh | sed -n 's/.*SMOKE_USER=\([^ ]*\).*/\1/p')
           docker compose down
           docker compose up -d --wait --wait-timeout 300
-          SMOKE_MODE=persist SMOKE_USER="$USERNAME" SMOKE_PASS=smoke-pass-123 sh infra/scripts/smoke.sh
+          SMOKE_MODE=persist SMOKE_USER="${{ steps.smoke.outputs.smoke_user }}" SMOKE_PASS=smoke-pass-123 sh infra/scripts/smoke.sh
       - name: Secrets must not appear in the frontend bundle
         run: |
           docker compose cp frontend:/usr/share/nginx/html ./bundle
