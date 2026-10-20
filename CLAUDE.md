@@ -37,7 +37,7 @@ Sinh/cập nhật `frontend/package-lock.json` **trong container `node:22-alpine
 - Test cần AI dùng `FakeOpenRouter` (HTTP server thật trong test) + `@DynamicPropertySource` + `@DirtiesContext`, xem `VisionEmbeddingIngestionIT`. Xử lý tệp chạy nền nên phải hỏi lại `/extraction` (`AttachmentTestSupport.awaitExtraction`). PDF mẫu sinh bằng `PdfFixtures` (font chuẩn PDF chỉ hỗ trợ ASCII).
 - Bảng có cột `vector`/`tsvector` không map JPA; dùng `JdbcClient`. HNSW index được tạo lúc chạy theo số chiều (`ContentChunkStore.ensureVectorIndex`), không đưa vào migration.
 - Khi tạo chuỗi có ký tự Unicode đặc biệt trong test Java (NFD, zero-width...), dựng từ code point, đừng dùng escape `\uXXXX` trong literal: công cụ ghi file có thể chuyển escape thành ký tự thật.
-- Frontend: `src/lib/api/client.ts` là nơi duy nhất gọi `fetch` (hỗ trợ cả `FormData`). Hook TanStack Query nằm trong `src/features/<domain>/api.ts`, trang nằm trong `src/pages/`, component dùng chung nằm trong `src/components/ui.tsx`.
+- Frontend: `src/lib/api/client.ts` là nơi duy nhất gọi `fetch` (hỗ trợ cả `FormData`). Hook TanStack Query nằm trong `src/features/<domain>/api.ts`, trang nằm trong `src/pages/`, component dùng chung nằm trong `src/components/ui/` (shadcn-style — mỗi primitive một file, re-export qua `index.ts`; composite wrapper như `TextField`, `EmptyState` nằm trong `composites.tsx`). Utility `cn()` nằm trong `src/lib/utils.ts`.
 - Danh sách môn học tồn tại ở hai nơi và phải đồng bộ: `backend/.../assignment/Subjects.java` và `frontend/src/lib/constants.ts`.
 - Prompt nằm ở `backend/src/main/resources/prompts/*.txt`. Khi sửa nội dung prompt phải tăng `# version:` và ghi version vào kết quả đánh giá ở [docs/llm-evaluation.md](docs/llm-evaluation.md).
 
