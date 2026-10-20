@@ -3,9 +3,12 @@ package com.aistudyguide.storage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class LocalFileStorageServiceTest {
@@ -24,6 +27,24 @@ class LocalFileStorageServiceTest {
         storage.delete(key);
         storage.delete(key); // idempotent
         assertThat(storage.exists(key)).isFalse();
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void listKeysSkipsUnreadableSubdirectories() throws Exception {
+        LocalFileStorageService storage = new LocalFileStorageService(new UploadProperties(dir.toString(), 10, 10, 7, 5));
+        String key = storage.store(new byte[]{1, 2, 3});
+
+        Path lostFound = dir.resolve("lost+found");
+        Files.createDirectory(lostFound);
+        lostFound.toFile().setReadable(false, false);
+        lostFound.toFile().setExecutable(false, false);
+        try {
+            assertThat(storage.listKeys(Instant.now().plusSeconds(5))).containsExactly(key);
+        } finally {
+            lostFound.toFile().setReadable(true);
+            lostFound.toFile().setExecutable(true);
+        }
     }
 
     @Test
