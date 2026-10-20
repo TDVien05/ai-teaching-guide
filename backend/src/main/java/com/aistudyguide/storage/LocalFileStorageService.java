@@ -61,11 +61,17 @@ public class LocalFileStorageService implements StorageService {
     @Override
     public List<String> listKeys(Instant olderThan) throws IOException {
         List<String> keys = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(root, 2)) {
-            for (Path p : files.filter(Files::isRegularFile).toList()) {
-                String name = p.getFileName().toString();
-                if (KEY.matcher(name).matches() && Files.getLastModifiedTime(p).toInstant().isBefore(olderThan)) {
-                    keys.add(name);
+        try (Stream<Path> subdirs = Files.list(root)) {
+            for (Path sub : subdirs.filter(Files::isDirectory).toList()) {
+                try (Stream<Path> entries = Files.list(sub)) {
+                    for (Path p : entries.filter(Files::isRegularFile).toList()) {
+                        String name = p.getFileName().toString();
+                        if (KEY.matcher(name).matches() && Files.getLastModifiedTime(p).toInstant().isBefore(olderThan)) {
+                            keys.add(name);
+                        }
+                    }
+                } catch (IOException ignored) {
+                    // skip unreadable subdirectory (e.g. lost+found on ext4 Docker volumes)
                 }
             }
         }
