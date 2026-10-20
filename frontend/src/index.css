@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Merriweather", Georgia, "Times New Roman", serif;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
 }
 
 html {
