@@ -10,7 +10,7 @@ server:
         same-site: lax
         secure: ${SESSION_COOKIE_SECURE:false}
   tomcat:
-    # Cho phép Spring trả 413 JSON thay vì Tomcat reset kết nối khi upload quá lớn
+    # Lets Spring return a 413 JSON response instead of Tomcat resetting the connection on oversized uploads
     max-swallow-size: 20MB
   error:
     include-message: never
@@ -52,7 +52,7 @@ management:
         enabled: true
       show-details: never
   health:
-    # Readiness KHÔNG phụ thuộc OpenRouter (PROJECT.md §17.1)
+    # Readiness does NOT depend on OpenRouter (PROJECT.md §17.1)
     readinessstate:
       enabled: true
 
@@ -62,26 +62,26 @@ app:
     dir: ${UPLOAD_DIR:./uploads}
     max-file-mb: ${UPLOAD_MAX_FILE_MB:10}
     max-pdf-pages: ${UPLOAD_MAX_PDF_PAGES:10}
-    # Số ngày giữ file gốc; nội dung đã trích xuất + index vẫn giữ theo vòng đời bài tập
+    # Days to keep original files; extracted content and its index still follow the assignment's lifecycle
     retention-days: ${UPLOAD_RETENTION_DAYS:7}
     max-files-per-assignment: ${UPLOAD_MAX_FILES_PER_ASSIGNMENT:5}
   llm:
-    # Rỗng là hợp lệ: ứng dụng vẫn khởi động, endpoint AI trả 503 LLM_NOT_CONFIGURED.
+    # Empty is valid: the application still starts and AI endpoints return 503 LLM_NOT_CONFIGURED.
     api-key: ${OPENROUTER_API_KEY:}
     model: ${OPENROUTER_MODEL:}
     base-url: ${OPENROUTER_BASE_URL:https://openrouter.ai/api/v1}
     request-timeout-seconds: ${LLM_REQUEST_TIMEOUT_SECONDS:45}
     max-output-tokens: ${LLM_MAX_OUTPUT_TOKENS:1200}
     max-requests-per-user-per-day: ${LLM_MAX_REQUESTS_PER_USER_PER_DAY:30}
-    # deny = chỉ định tuyến tới provider không lưu/không huấn luyện trên dữ liệu (khuyến nghị cho dữ liệu học sinh)
+    # deny = only route to providers that do not store or train on data (recommended for student data)
     provider-data-collection: ${LLM_PROVIDER_DATA_COLLECTION:deny}
   embedding:
-    # Model embedding riêng (OpenAI-compatible /embeddings). Trống -> không tạo vector, chỉ tìm theo từ khoá.
+    # Separate embedding model (OpenAI-compatible /embeddings). Empty -> no vectors, keyword search only.
     model: ${EMBEDDING_MODEL:}
-    # Trống -> dùng chung OPENROUTER_API_KEY / OPENROUTER_BASE_URL
+    # Empty -> reuse OPENROUTER_API_KEY / OPENROUTER_BASE_URL
     api-key: ${EMBEDDING_API_KEY:}
     base-url: ${EMBEDDING_BASE_URL:}
-    # 0 -> số chiều mặc định của model; > 0 -> gửi tham số dimensions
+    # 0 -> the model's default dimensions; > 0 -> send the dimensions parameter
     dimensions: ${EMBEDDING_DIMENSIONS:0}
     batch-size: ${EMBEDDING_BATCH_SIZE:32}
     max-searches-per-user-per-day: ${EMBEDDING_MAX_SEARCHES_PER_USER_PER_DAY:200}

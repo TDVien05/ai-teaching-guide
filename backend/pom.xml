@@ -18,8 +18,8 @@
     <description>REST API cho AI Study Guide (học sinh THCS)</description>
 
     <properties>
-        <java.version>21</java.version>
-        <maven.compiler.release>21</maven.compiler.release>
+        <java.version>25</java.version>
+        <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <pdfbox.version>3.0.8</pdfbox.version>
     </properties>
@@ -99,7 +99,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- *Test = unit (surefire), *IT = integration với Testcontainers (failsafe, chạy ở `verify`) -->
+            <!-- *Test = unit tests (surefire), *IT = integration tests with Testcontainers (failsafe, run during `verify`) -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>

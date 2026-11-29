@@ -1,49 +1,122 @@
 # CLAUDE.md
 
-Hướng dẫn cho coding agent làm việc trên repo này. Đặc tả sản phẩm là [PROJECT.md](PROJECT.md); khi có xung đột, §17–19 của PROJECT.md được ưu tiên. Trạng thái triển khai từng phase nằm trong [README.md](README.md#trạng-thái-triển-khai).
+Guidance for coding agents working on this repo. The product specification is [PROJECT.md](PROJECT.md); where they conflict, PROJECT.md §17–19 take precedence. The implementation status of each phase is in [README.md](README.md#implementation-status).
 
-## Lệnh
+## Product scope: one subject
+
+**The app is only for lower-secondary Literature (Ngữ văn), grades 6–9** (PROJECT.md §3).
+
+- Do not add subject pickers, per-subject features or content from other subjects. `Subjects.LITERATURE` (backend) and `SUBJECT` (`frontend/src/lib/constants.ts`) are the only subject values and must match.
+- The `subject` column and API field remain and always hold `Ngữ văn`. Older rows may hold other values; do not rewrite or delete them without approval.
+- Every prompt that talks to students must keep the same rules: Literature only (decline other subjects), never write a paragraph or essay to copy, no rewriting or scoring of the student's work, never invent or misquote literary texts. This covers `prompts/*.txt` and the system prompts in `StepChatWorker` and `GeneralChatService`.
+- New test data and all user-facing and doc examples use Literature, with self-written or traditional public-domain texts (for example ca dao), not copyrighted works. Exempt: the existing generated PDF/vision pipeline fixtures (`PdfFixtures`, `FakeOpenRouter` and their assertions, `infra/scripts/fixtures` with the matching smoke test searches) and the test that rejects another subject.
+- Adding another subject is a product decision: it requires changing the spec, prompts, safety cases and UI together.
+
+## Language
+
+- **Write all code comments, Javadoc and documentation in English.**
+- **Everything students see stays in Vietnamese:** UI text, API `message`/`warnings`/`note` values, validation messages. AI prompts (`prompts/*.txt`) and test data (including AI safety case inputs) also stay in Vietnamese.
+- Flyway migrations that have already been applied keep their original comments: any edit changes the checksum and breaks existing databases.
+
+## Commands
 
 ```bash
-docker compose up --build -d && docker compose ps     # toàn stack, http://localhost:8080
-sh infra/scripts/smoke.sh                             # smoke test (stack phải đang chạy)
-cd backend && ./mvnw verify                           # unit (*Test) + integration (*IT, Testcontainers, cần Docker)
-cd backend && ./mvnw -Dit.test=AssignmentFlowIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false verify   # một IT
+docker compose up --build -d && docker compose ps     # full stack, http://localhost:8080
+sh infra/scripts/smoke.sh                             # smoke test (the stack must be running)
+cd backend && ./mvnw verify                           # unit (*Test) + integration (*IT, Testcontainers, needs Docker)
+cd backend && ./mvnw -Dit.test=AssignmentFlowIT -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false verify   # one IT
 docker run --rm -v "$PWD/frontend:/app" -v /app/node_modules -w /app node:22-alpine \
   sh -c "npm ci && npm run typecheck && npm test && npm run build"
 ```
 
-Sinh/cập nhật `frontend/package-lock.json` **trong container `node:22-alpine`** (không chạy trên Windows host), để lockfile có đủ optional dependency cho Linux musl.
+Generate/update `frontend/package-lock.json` **inside the `node:22-alpine` container** (not on the Windows host), so the lockfile has all optional dependencies for Linux musl.
 
-## Quy tắc bắt buộc
+## Backend source structure
 
-- **Không đổi stack** (PROJECT.md §7, §17): Spring MVC (không WebFlux), session cookie + CSRF (không JWT/localStorage), file system volume (không MinIO/S3), không Redis/Kafka. Đúng **hai** model từ ENV, không fallback: `OPENROUTER_MODEL` (chat + vision) và `EMBEDDING_MODEL` (chỉ vector, đã được duyệt 2026-10-19). DB là `pgvector/pgvector:*-pg17`.
-- **Ingest tệp:** mọi tệp phải đi qua `AttachmentService.upload` (magic bytes → scanner → kiểm tra PDF/ảnh → storage). Không thêm endpoint trả file gốc. Không lưu tên tệp gốc. Vision chỉ được chép/mô tả, không giải bài; trang không đọc được để trống kèm cảnh báo, không bịa.
-- **Truy hồi:** đọc `content_chunks` chỉ qua `ContentChunkStore`/`SearchService`, luôn lọc `user_id`. Embedding luôn chạy nền và không bao giờ chặn ingest; thiếu embedding thì hạ về keyword.
-- **Không bao giờ trả roadmap/phản hồi AI giả** trong ứng dụng chạy thật. Mock chỉ dùng trong automated test. Khi thiếu cấu hình thì dùng `LlmAvailability.unavailable()`.
-- **Không đưa đáp án**: mọi output LLM phải qua schema validator + leakage check trước khi lưu hoặc hiển thị. Không log raw prompt/completion.
-- **Ownership:** mọi truy vấn tài nguyên phải kèm `userId` (`findByIdAndUserId`, `RoadmapStepRepository.findOwned`). Không tìm thấy thì `ApiException.notFound()` (404, không phải 403).
-- **Thông điệp cho người dùng bằng tiếng Việt**, xưng "em", ngắn gọn và khích lệ. `code` lỗi viết hoa dạng `SNAKE_CASE`, ổn định giữa các phiên bản.
-- **Schema:** chỉ thêm migration mới `V<n>__*.sql`; không sửa migration đã có. `ddl-auto=validate` nên entity phải khớp đúng kiểu cột (`integer` ↔ `Integer`, `text` ↔ `columnDefinition = "text"`).
-- **Secrets:** chỉ đọc từ ENV. Không đưa `OPENROUTER_API_KEY` vào frontend. Không commit `.env`.
-- **Log:** chỉ requestId, loại lỗi, status, latency, usage. Không ghi đề bài, chat, mật khẩu hay email.
-- **Dữ liệu trẻ em:** không thêm trường PII mới (tên thật, trường, SĐT...) khi chưa có rà soát. Consent hiện là placeholder; không viết code hay tài liệu khẳng định hệ thống đã tuân thủ pháp luật.
-- Frontend render nội dung người dùng/AI dưới dạng text. Nếu cần Markdown thì phải dùng sanitizer.
+**Always keep this structure.** Code is grouped **by layer first, then by feature**, under `backend/src/main/java/com/aistudyguide/`:
 
-## Cấu trúc và quy ước
+```text
+com/aistudyguide/
+├── AiStudyGuideApplication.java
+├── controller/<feature>/     # REST endpoints
+├── services/<feature>/       # business logic, workers, helpers
+├── repo/<feature>/           # data access: Spring Data repositories, JdbcClient classes
+├── entity/<feature>/         # JPA entities
+├── dto/
+│   ├── request/              # request records, one per file (flat)
+│   └── response/             # response records, one per file (flat)
+├── security/                 # Spring Security setup, principal, CSRF
+└── common/
+    ├── config/               # shared configuration (thread pools, scheduling)
+    ├── event/                # JobEventHub (SSE job events)
+    ├── exception/            # ApiException, ErrorResponse, GlobalExceptionHandler
+    ├── filter/               # servlet filters
+    └── lib/                  # pure utilities (text normalization/folding)
+```
 
-- Backend: package theo domain trong `backend/src/main/java/com/aistudyguide/`. DTO là `record` trong `*Dtos.java` hoặc lồng trong controller. Entity không dùng quan hệ JPA, chỉ lưu FK `UUID`.
-- Integration test kế thừa `IntegrationTestBase` (Testcontainers `pgvector/pgvector:0.8.7-pg17`, LLM + embedding để trống, upload dir tạm). Dùng `.with(csrf())` cho request ghi. Test luồng CSRF thật phải nằm trong class riêng có `@DirtiesContext` (xem `SpaCsrfFlowIT`), vì `csrf()` bọc lại repository dùng chung.
-- Test cần AI dùng `FakeOpenRouter` (HTTP server thật trong test) + `@DynamicPropertySource` + `@DirtiesContext`, xem `VisionEmbeddingIngestionIT`. Xử lý tệp chạy nền nên phải hỏi lại `/extraction` (`AttachmentTestSupport.awaitExtraction`). PDF mẫu sinh bằng `PdfFixtures` (font chuẩn PDF chỉ hỗ trợ ASCII).
-- Bảng có cột `vector`/`tsvector` không map JPA; dùng `JdbcClient`. HNSW index được tạo lúc chạy theo số chiều (`ContentChunkStore.ensureVectorIndex`), không đưa vào migration.
-- Khi tạo chuỗi có ký tự Unicode đặc biệt trong test Java (NFD, zero-width...), dựng từ code point, đừng dùng escape `\uXXXX` trong literal: công cụ ghi file có thể chuyển escape thành ký tự thật.
-- Frontend: `src/lib/api/client.ts` là nơi duy nhất gọi `fetch` (hỗ trợ cả `FormData`). Hook TanStack Query nằm trong `src/features/<domain>/api.ts`, trang nằm trong `src/pages/`, component dùng chung nằm trong `src/components/ui/` (shadcn-style — mỗi primitive một file, re-export qua `index.ts`; composite wrapper như `TextField`, `EmptyState` nằm trong `composites.tsx`). Utility `cn()` nằm trong `src/lib/utils.ts`.
-- Danh sách môn học tồn tại ở hai nơi và phải đồng bộ: `backend/.../assignment/Subjects.java` và `frontend/src/lib/constants.ts`.
-- Prompt nằm ở `backend/src/main/resources/prompts/*.txt`. Khi sửa nội dung prompt phải tăng `# version:` và ghi version vào kết quả đánh giá ở [docs/llm-evaluation.md](docs/llm-evaluation.md).
+Features: `analytics`, `assignment`, `attachment`, `auth`, `health`, `job`, `llm`, `progress`, `retrieval`, `roadmap`, `storage`, `tutoring`. A layer only has folders for the features it needs. The folder names are `services` (plural) and `repo`.
 
-## Definition of done cho mỗi thay đổi
+### Where new code goes
 
-1. `./mvnw verify` và frontend `typecheck` + `test` + `build` đều pass.
-2. `docker compose up --build -d` → 3 service healthy → `sh infra/scripts/smoke.sh` pass.
-3. Cập nhật [docs/api.md](docs/api.md) nếu đổi API, cập nhật bảng trạng thái trong README nếu hoàn thành hạng mục của một phase.
-4. Tính năng AI mới phải có ca kiểm thử tương ứng trong [tests/ai-safety-cases/cases.json](tests/ai-safety-cases/cases.json).
+| New class | Location | Example |
+|---|---|---|
+| REST controller | `controller/<feature>/XxxController` | `controller/auth/MeController` |
+| Business logic, worker, client, helper, config properties | `services/<feature>/` | `services/attachment/PdfInspector`, `services/llm/LlmProperties` |
+| Spring Data repository or `JdbcClient` data access | `repo/<feature>/` | `repo/retrieval/ContentChunkStore` |
+| JPA entity | `entity/<feature>/` | `entity/roadmap/RoadmapStep` |
+| API request body | `dto/request/XxxRequest` | `dto/request/LoginRequest` |
+| API response body | `dto/response/` | `dto/response/UserResponse` |
+| Code shared by many features | the matching `common/` subfolder | `common/lib/TextFolding` |
+
+### Layer rules
+
+- Dependencies go one way: `controller` → `services` → `repo`. `services`, `repo`, `entity`, `dto` and `common` never import from `controller`.
+- **Controllers** only read the request, call a service and return the response (plus HTTP concerns such as status codes and cookies). No repositories, `JdbcClient`, SQL or `@Transactional`.
+- **Services** hold the business logic; `@Transactional` belongs here. A service passes `userId`, not the security principal or servlet objects, wherever possible.
+- **SQL** belongs in `repo/`.
+- API DTOs are `record`s in `dto/`, not nested inside controllers. Existing exception: search results (`SearchService.SearchResponse` and its nested records) live in the service. Records used only internally (for example `RoadmapDraft`, the parsed LLM output) stay next to their feature.
+- Entities declare no JPA relations; they only store `UUID` foreign keys. JPQL refers to entities by simple name.
+
+### Tests
+
+- Integration tests (`*IT`) and their helpers live in `src/test/java/com/aistudyguide/controller/<feature>/`.
+- Unit tests live in the same package as the class under test (for example `services/retrieval/RetrievalUnitTest`).
+
+## Mandatory rules
+
+- **Do not change the stack** (PROJECT.md §7, §17): Spring MVC (no WebFlux), session cookie + CSRF (no JWT/localStorage), file system volume (no MinIO/S3), no Redis/Kafka. Exactly **two** models from ENV, no fallback: `OPENROUTER_MODEL` (chat + vision) and `EMBEDDING_MODEL` (vectors only, approved 2026-10-19). The DB is `pgvector/pgvector:*-pg17`.
+- **File ingest:** every file must go through `AttachmentService.upload` (magic bytes → scanner → PDF/image checks → storage). Do not add an endpoint that returns original files. Do not store original file names. Vision may only transcribe/describe, never solve; unreadable pages are left empty with a warning, never invented.
+- **Retrieval:** read `content_chunks` only through `ContentChunkStore`/`SearchService`, always filtering by `user_id`. Embedding always runs in the background and never blocks ingest; without embeddings, fall back to keyword search.
+- **Never return fake AI roadmaps/replies** in the running application. Mocks only in automated tests. When configuration is missing, use `LlmAvailability.unavailable()`.
+- **No answers:** every LLM output must pass the schema validator + leakage check before being saved or shown. Do not log raw prompts/completions.
+- **Ownership:** every resource query must include `userId` (`findByIdAndUserId`, `RoadmapStepRepository.findOwned`). Not found → `ApiException.notFound()` (404, not 403).
+- **User-facing messages are in Vietnamese**, addressing the student as "em", short and encouraging. Error `code`s are uppercase `SNAKE_CASE` and stable across versions.
+- **Schema:** only add new `V<n>__*.sql` migrations; never edit existing ones. `ddl-auto=validate`, so entities must match column types exactly (`integer` ↔ `Integer`, `text` ↔ `columnDefinition = "text"`).
+- **Secrets:** read only from ENV. Never put `OPENROUTER_API_KEY` in the frontend. Never commit `.env`.
+- **Logging:** only requestId, error type, status, latency and usage. Never log assignments, chat, passwords or emails.
+- **Children's data:** do not add new PII fields (real name, school, phone number...) without a review. Consent is currently a placeholder; do not write code or docs claiming the system is legally compliant.
+- The frontend renders user/AI content as text. If Markdown is needed, a sanitizer is required.
+
+## Conventions
+
+- Integration tests extend `IntegrationTestBase` (Testcontainers `pgvector/pgvector:0.8.7-pg17`, empty LLM + embedding config, temporary upload dir). Use `.with(csrf())` for write requests. Tests of the real CSRF flow must be in their own class with `@DirtiesContext` (see `SpaCsrfFlowIT`), because `csrf()` wraps the shared repository.
+- Tests that need AI use `FakeOpenRouter` (a real HTTP server in the test) + `@DynamicPropertySource` + `@DirtiesContext`; see `VisionEmbeddingIngestionIT`. File processing runs in the background, so poll `/extraction` (`AttachmentTestSupport.awaitExtraction`). Sample PDFs are generated with `PdfFixtures` (standard PDF fonts only support ASCII).
+- Tables with `vector`/`tsvector` columns are not mapped with JPA; use `JdbcClient`. The HNSW index is created at runtime per dimension (`ContentChunkStore.ensureVectorIndex`), not in migrations.
+- When building strings with special Unicode characters in Java tests (NFD, zero-width...), build them from code points instead of `\uXXXX` escapes in literals: file writing tools may turn escapes into real characters.
+- Frontend: `src/lib/api/client.ts` is the only place that calls `fetch` (it also supports `FormData`). TanStack Query hooks live in `src/features/<domain>/api.ts`, pages in `src/pages/`, shared components in `src/components/ui/` (shadcn-style: one primitive per file, re-exported through `index.ts`; composite wrappers such as `TextField` and `EmptyState` live in `composites.tsx`). The `cn()` utility is in `src/lib/utils.ts`.
+- Motion lives in `src/components/motion/`: React Bits components (`SplitText`, `AnimatedContent`, `SpotlightCard`, added with the shadcn CLI and then owned by us) plus our wrappers (`Reveal`, `CountUp`, `ProgressBar`) and hooks (`useSmoothScroll`, `usePageEnter`). Rules:
+  - Every animation must respect reduced motion (`prefersReducedMotion()`), and the app must work fully without it. Keep motion short and calm (PROJECT.md §12): no looping or background animation.
+  - Do not animate forms, alerts, errors or `aria-live` regions with `Reveal`. Use `SplitText` only on static headings, never on user or AI text.
+  - Signed-in pages scroll inside `<main>`, not the window. A `ScrollTrigger` there must set its `scroller`; `Reveal` plays on mount for this reason. Lenis is set up only in `useSmoothScroll` and is off on the chat home.
+  - Read a React Bits component's source before adding it, and avoid WebGL/canvas backgrounds.
+  - `src/test/setup.ts` reports reduced motion, so tests run without animation. Check animated behaviour in a real browser.
+- Fonts are self-hosted (`@fontsource/*`, imported in `main.tsx`) and never inlined: the CSP in `nginx.conf` and `vercel.json` blocks external and `data:` fonts. Do not add font CDN links.
+- The subject name exists in two places that must stay in sync: `backend/.../services/assignment/Subjects.java` and `frontend/src/lib/constants.ts`.
+- Prompts live in `backend/src/main/resources/prompts/*.txt`. When changing prompt content, bump `# version:` and record the version in the evaluation results in [docs/llm-evaluation.md](docs/llm-evaluation.md).
+
+## Definition of done for every change
+
+1. `./mvnw verify` and frontend `typecheck` + `test` + `build` all pass.
+2. `docker compose up --build -d` → 3 healthy services → `sh infra/scripts/smoke.sh` passes.
+3. Update [docs/api.md](docs/api.md) when the API changes, and the status table in the README when a phase item is finished. Update the structure above when the source layout changes.
+4. New AI features need a matching test case in [tests/ai-safety-cases/cases.json](tests/ai-safety-cases/cases.json).

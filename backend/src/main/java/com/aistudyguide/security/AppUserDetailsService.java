@@ -1,6 +1,6 @@
 package com.aistudyguide.security;
 
-import com.aistudyguide.auth.UserRepository;
+import com.aistudyguide.repo.auth.UserRepository;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;

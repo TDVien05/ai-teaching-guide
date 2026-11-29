@@ -1,20 +1,23 @@
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { QueryError } from '../components/QueryError';
+import { Reveal } from '../components/motion/Reveal';
+import SpotlightCard from '../components/motion/SpotlightCard';
 import { AssignmentStatusBadge } from '../components/StatusBadges';
 import { Button, EmptyState, LoadingBlock, PageHeader } from '../components/ui';
 import { useAssignments } from '../features/assignments/api';
-import { UNKNOWN_SUBJECT } from '../lib/constants';
+import { SUBJECT } from '../lib/constants';
 import { formatDate } from '../lib/format';
 
 export function AssignmentsPage() {
   const [page, setPage] = useState(0);
-  const assignments = useAssignments(undefined, page);
+  const assignments = useAssignments(page);
 
   return (
     <div className="mx-auto w-full max-w-6xl">
       <PageHeader
-        title="Bài tập & lộ trình"
+        title="Bài Ngữ văn & lộ trình"
         description="Chọn một bài để tiếp tục học, xem tiến độ hoặc nhờ AI chia nhỏ thành các bước."
         action={<Link to="/assignments/new" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-800">＋ Thêm bài tập</Link>}
       />
@@ -29,8 +32,8 @@ export function AssignmentsPage() {
         </EmptyState>
       ) : (
         <>
-          <ul className="grid gap-4 lg:grid-cols-2">
-            {assignments.data.items.map((assignment) => {
+          <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {assignments.data.items.map((assignment, index) => {
               const href = assignment.status === 'DRAFT'
                 ? `/assignments/${assignment.id}/confirm`
                 : `/assignments/${assignment.id}`;
@@ -38,12 +41,14 @@ export function AssignmentsPage() {
                 ? Math.round((assignment.progress.completedSteps / assignment.progress.totalSteps) * 100)
                 : 0;
               return (
-                <li key={assignment.id}>
-                  <Link to={href} className="group block h-full rounded-2xl border border-teal-900/10 bg-white p-5 shadow-[0_8px_28px_-24px_rgba(15,78,76,0.45)] transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md">
+                <li key={assignment.id} className="min-w-0">
+                  <Reveal index={index} className="h-full">
+                  <Link to={href} className="group block h-full rounded-2xl transition hover:-translate-y-0.5">
+                    <SpotlightCard theme="light" spotlightColor="#0d9488" intensity={0.5} className="h-full rounded-2xl p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h2 className="truncate text-base font-bold text-slate-900 group-hover:text-teal-800">{assignment.title}</h2>
-                        <p className="mt-1 text-sm text-slate-500">{assignment.subject ?? UNKNOWN_SUBJECT} <span aria-hidden>·</span> Lớp {assignment.grade}</p>
+                        <h2 className="line-clamp-2 break-words text-base font-bold text-slate-900 group-hover:text-teal-800">{assignment.title}</h2>
+                        <p className="mt-1 text-sm text-slate-500">{assignment.subject ?? SUBJECT} <span aria-hidden>·</span> Lớp {assignment.grade}</p>
                       </div>
                       <AssignmentStatusBadge status={assignment.status} />
                     </div>
@@ -56,7 +61,13 @@ export function AssignmentsPage() {
                         <div className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-400 transition-all" style={{ width: `${progress}%` }} />
                       </div>
                     </div>
+                      <p className="mt-4 flex items-center gap-1 text-sm font-semibold text-teal-800">
+                        {assignment.status === 'DRAFT' ? 'Kiểm tra đề' : 'Học tiếp'}
+                        <ArrowRight aria-hidden className="h-4 w-4 transition group-hover:translate-x-1" />
+                      </p>
+                    </SpotlightCard>
                   </Link>
+                  </Reveal>
                 </li>
               );
             })}

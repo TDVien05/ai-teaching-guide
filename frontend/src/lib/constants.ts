@@ -2,30 +2,12 @@ import type { AssignmentStatus, Grade, StepStatus } from './api/types';
 
 export const GRADES: Grade[] = [6, 7, 8, 9];
 
-/** Phải đồng bộ với backend/src/main/java/com/aistudyguide/assignment/Subjects.java */
-export const SUBJECTS = [
-  'Toán',
-  'Ngữ văn',
-  'Tiếng Anh',
-  'Khoa học tự nhiên',
-  'Vật lý',
-  'Hóa học',
-  'Sinh học',
-  'Lịch sử và Địa lý',
-  'Giáo dục công dân',
-  'Tin học',
-  'Công nghệ',
-  'Nghệ thuật',
-  'Giáo dục thể chất',
-  'Hoạt động trải nghiệm',
-  'Khác',
-] as const;
-
-export const UNKNOWN_SUBJECT = 'Chưa rõ';
+/** The only supported subject. Must stay in sync with backend/src/main/java/com/aistudyguide/services/assignment/Subjects.java */
+export const SUBJECT = 'Ngữ văn';
 
 export const MAX_PROMPT_CHARS = 8000;
 
-/** Đồng bộ với UPLOAD_MAX_FILE_MB / UPLOAD_MAX_FILES_PER_ASSIGNMENT (backend vẫn là nơi kiểm tra chính). */
+/** Keep in sync with UPLOAD_MAX_FILE_MB / UPLOAD_MAX_FILES_PER_ASSIGNMENT (the backend is still the main check). */
 export const MAX_FILE_MB = 10;
 export const MAX_FILES = 5;
 export const ACCEPTED_FILE_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';

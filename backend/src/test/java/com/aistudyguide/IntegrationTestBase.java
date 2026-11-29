@@ -17,8 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Base cho integration test: Spring context thật + PostgreSQL 17 (Testcontainers) + Flyway V1.
- * OpenRouter để trống, đúng như khi chạy Compose không có key.
+ * Base class for integration tests: a real Spring context + PostgreSQL 17 (Testcontainers) + Flyway V1.
+ * OpenRouter is left empty, just like running Compose without a key.
  */
 @SpringBootTest(properties = {"app.llm.api-key=", "app.llm.model=", "app.embedding.model=",
         "app.upload.dir=${java.io.tmpdir}/aisg-test-uploads"})
@@ -36,7 +36,7 @@ public abstract class IntegrationTestBase {
         return prefix + "_" + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    /** Đăng ký user mới và trả về session đã đăng nhập. */
+    /** Registers a new user and returns the signed-in session. */
     protected MockHttpSession registerAndLogin(String username) throws Exception {
         MvcResult result = mvc.perform(post("/api/v1/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -57,7 +57,7 @@ public abstract class IntegrationTestBase {
         MvcResult result = mvc.perform(post("/api/v1/assignments").with(csrf()).session(session)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(java.util.Map.of(
-                                "grade", 7, "subject", "Toán", "title", "Bài tập về tỉ lệ",
+                                "grade", 7, "subject", "Ngữ văn", "title", "Cảm nhận bài ca dao",
                                 "inputType", "TEXT", "promptText", prompt))))
                 .andExpect(status().isCreated())
                 .andReturn();

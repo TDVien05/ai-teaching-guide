@@ -1,3 +1,4 @@
+import { BookOpen } from 'lucide-react';
 import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
 import { Input } from './input';
 import { Label } from './label';
@@ -90,7 +91,10 @@ export function LoadingBlock({ label = 'Đang tải...' }: { label?: string }) {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-teal-900/15 bg-white px-6 py-12 text-center shadow-sm">
+    <div className="rounded-2xl border border-dashed border-teal-900/20 bg-white/80 px-6 py-12 text-center">
+      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+        <BookOpen aria-hidden="true" className="h-7 w-7" />
+      </span>
       <p className="text-base font-semibold text-slate-800">{title}</p>
       {children && <div className="mt-2 text-sm text-slate-600">{children}</div>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
@@ -102,8 +106,9 @@ export function PageHeader({ title, description, action }: { title: string; desc
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
+        <span aria-hidden="true" className="mb-3 block h-1 w-10 rounded-full bg-gradient-to-r from-teal-600 to-amber-400" />
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-        {description && <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>}
+        {description && <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>}
       </div>
       {action}
     </div>

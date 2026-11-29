@@ -1,10 +1,10 @@
 #!/bin/sh
-# Smoke test cho stack Docker Compose (không cần OpenRouter key).
-#   sh infra/scripts/smoke.sh                 # chạy toàn bộ luồng, tạo user mới
+# Smoke test for the Docker Compose stack (no OpenRouter key needed).
+#   sh infra/scripts/smoke.sh                 # run the whole flow with a new user
 #   BASE_URL=http://localhost:8081 sh infra/scripts/smoke.sh
 #   SMOKE_USER=abc SMOKE_PASS=xyz SMOKE_MODE=persist sh infra/scripts/smoke.sh
-#       -> chỉ đăng nhập user có sẵn và kiểm tra dữ liệu còn sau `docker compose down && up`
-# Yêu cầu: sh, curl, grep, sed (có sẵn trên Linux/macOS/Git Bash).
+#       -> only log in as an existing user and check data survives `docker compose down && up`
+# Requires: sh, curl, grep, sed (available on Linux/macOS/Git Bash).
 set -eu
 
 BASE_URL="${BASE_URL:-http://localhost:${APP_PORT:-8080}}"
@@ -16,12 +16,12 @@ trap 'rm -rf "$TMP"' EXIT
 pass() { printf '  \033[32m✔\033[0m %s\n' "$1"; }
 fail() { printf '  \033[31m✘\033[0m %s\n' "$1"; [ -f "$TMP/body" ] && sed 's/^/      /' "$TMP/body"; exit 1; }
 
-# request METHOD PATH [JSON_BODY] -> in ra HTTP status, body lưu ở $TMP/body
+# request METHOD PATH [JSON_BODY] -> prints the HTTP status, body is saved to $TMP/body
 request() {
   method="$1"; path="$2"; data="${3:-}"
   token="$(grep -s 'XSRF-TOKEN' "$JAR" | awk '{print $7}' | tail -1 || true)"
   if [ -n "$data" ]; then
-    # Gửi body qua file để giữ nguyên UTF-8 (tránh shell Windows đổi bảng mã của argv).
+    # Send the body from a file to keep UTF-8 intact (Windows shells may change the argv encoding).
     printf '%s' "$data" > "$TMP/request.json"
     curl -s -o "$TMP/body" -w '%{http_code}' -b "$JAR" -c "$JAR" -X "$method" \
       -H 'Content-Type: application/json; charset=utf-8' -H "X-XSRF-TOKEN: ${token}" \
@@ -60,25 +60,25 @@ body_has '<div id="root">'
 code="$(curl -s -o "$TMP/body" -w '%{http_code}' "$BASE_URL/assignments/khong-ton-tai/steps/x")"
 [ "$code" = 200 ] && pass "Refresh route SPA không 404 ($code)" || fail "SPA fallback -> $code"
 
-# 2. Status qua Nginx, không cần key
+# 2. Status through Nginx, no key needed
 expect 200 "GET /api/v1/system/status" GET /api/v1/system/status
 body_has '"status":"ok"'; body_has '"language":"vi-VN"'
 LLM_CONFIGURED=false; grep -q '"llmConfigured":true' "$TMP/body" && LLM_CONFIGURED=true
 pass "llmConfigured=$LLM_CONFIGURED"
 
-# 3. Actuator không public
+# 3. Actuator is not public
 code="$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/actuator/health")"
 [ "$code" = 404 ] && pass "Actuator không public qua Nginx ($code)" || fail "Actuator lộ ra ngoài ($code)"
 
-# 4. Auth: chưa đăng nhập -> 401 JSON tiếng Việt
+# 4. Auth: not signed in -> 401 JSON in Vietnamese
 expect 401 "GET /me khi chưa đăng nhập" GET /api/v1/me
 body_has 'UNAUTHENTICATED'
 
-# 5. CSRF: thiếu token -> 403
+# 5. CSRF: missing token -> 403
 code="$(curl -s -o "$TMP/body" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' "$BASE_URL/api/v1/auth/login")"
 [ "$code" = 403 ] && pass "Ghi không có CSRF token bị chặn ($code)" || fail "CSRF không được kiểm tra ($code)"
 
-# 6. Đăng ký + session cookie
+# 6. Registration + session cookie
 expect 204 "Lấy CSRF token" GET /api/v1/auth/csrf
 grep -q 'XSRF-TOKEN' "$JAR" || fail "Không nhận được cookie XSRF-TOKEN"
 USERNAME="smoke_$(date +%s)"
@@ -90,9 +90,9 @@ grep 'SG_SESSION' "$JAR" | grep -q '#HttpOnly_' && pass "Session cookie HttpOnly
 expect 200 "GET /me" GET /api/v1/me
 body_has "\"username\":\"$USERNAME\""
 
-# 7. Bài tập: tạo -> xác nhận -> roadmap
+# 7. Assignments: create -> confirm -> roadmap
 expect 201 "Tạo bài tập" POST /api/v1/assignments \
-  '{"grade":7,"subject":"Toán","title":"Smoke test","inputType":"TEXT","promptText":"Tìm hai số biết tổng và hiệu của chúng."}'
+  '{"grade":7,"subject":"Ngữ văn","title":"Smoke test","inputType":"TEXT","promptText":"Nêu cảm nghĩ của em về tình cảm gia đình trong ca dao."}'
 ASSIGNMENT_ID="$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' "$TMP/body" | head -1)"
 [ -n "$ASSIGNMENT_ID" ] || fail "Không đọc được id bài tập"
 expect 422 "Roadmap trước khi xác nhận đề" POST "/api/v1/assignments/$ASSIGNMENT_ID/roadmap"
@@ -107,7 +107,7 @@ body_has "$ASSIGNMENT_ID"
 expect 200 "Thống kê" GET /api/v1/me/statistics
 body_has "\"totalAssignments\":1"
 
-# 8. Upload + ingest + tìm kiếm (PDF có text layer: không cần AI)
+# 8. Upload + ingest + search (PDF with a text layer: no AI needed)
 FIXTURES="$(dirname "$0")/fixtures"
 upload() { # upload ASSIGNMENT_ID FILE -> HTTP status
   token="$(grep -s 'XSRF-TOKEN' "$JAR" | awk '{print $7}' | tail -1 || true)"
@@ -123,7 +123,7 @@ await_extraction() { # await_extraction ASSIGNMENT_ID
   done
   fail "Hết thời gian chờ đọc tệp"
 }
-expect 201 "Tạo bài tập từ PDF" POST /api/v1/assignments '{"grade":8,"subject":"Toán","title":"Smoke PDF","inputType":"PDF"}'
+expect 201 "Tạo bài tập từ PDF" POST /api/v1/assignments '{"grade":8,"subject":"Ngữ văn","title":"Smoke PDF","inputType":"PDF"}'
 PDF_ID="$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' "$TMP/body" | head -1)"
 code="$(upload "$PDF_ID" "$FIXTURES/sample-text.pdf")"
 [ "$code" = 202 ] && pass "Upload PDF qua Nginx ($code)" || fail "Upload PDF -> $code"
@@ -146,7 +146,7 @@ else
   pass "Bỏ qua upload ảnh (đã cấu hình AI, tránh tốn phí khi smoke test)"
 fi
 
-# 9. Đăng xuất
+# 9. Log out
 expect 204 "Đăng xuất" POST /api/v1/auth/logout
 expect 401 "Session bị huỷ sau đăng xuất" GET /api/v1/me
 

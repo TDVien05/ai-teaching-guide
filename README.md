@@ -1,247 +1,254 @@
-# AI Study Guide
+# AI Study Guide: Literature (Ngữ văn)
 
-Trợ lý học tập cho học sinh THCS (lớp 6–9): giúp em **tự giải bài** bằng lộ trình các bước, câu hỏi gợi mở và gợi ý tăng dần — **không đưa đáp án**. Đặc tả đầy đủ nằm trong [PROJECT.md](PROJECT.md).
+A **Literature (Ngữ văn)** study assistant for lower-secondary students (grades 6–9). It covers this one subject only and helps students **do the work themselves** with step-by-step roadmaps, guiding questions and progressive hints, and **never gives away the answer or writes the essay for them**. The full specification is in [PROJECT.md](PROJECT.md). The product UI and AI replies are in Vietnamese.
 
-> **Trạng thái hiện tại: Phase 1 xong + phần ingest tài liệu của Phase 2.** Stack chạy bằng một lệnh Docker Compose. Đã có: tài khoản, bài tập (gõ đề **hoặc tải ảnh/PDF**), đọc PDF scan và mô tả hình vẽ bằng model vision, **ingest vào PostgreSQL + pgvector**, tìm kiếm hybrid, xác nhận đề, tiến độ, thống kê, toàn bộ giao diện tiếng Việt. **Tạo roadmap và chat theo bước chưa được triển khai** — xem [Trạng thái triển khai](#trạng-thái-triển-khai).
+> **Current status: Phase 1 is done, plus the document ingest part of Phase 2.** The stack runs with a single Docker Compose command. Available: accounts, assignments (typed **or uploaded as image/PDF**), reading scanned PDFs and describing figures with a vision model, **ingest into PostgreSQL + pgvector**, hybrid search, prompt confirmation, progress, statistics, and the full Vietnamese UI. **Roadmap generation and per-step chat are not implemented yet**; see [Implementation status](#implementation-status).
 >
-> Repo này **chưa sẵn sàng cho học sinh thật**. Chạy được bằng Compose không có nghĩa là đã đủ điều kiện production hay tuân thủ quy định về dữ liệu trẻ em — xem [Dữ liệu trẻ em và bảo mật](#dữ-liệu-trẻ-em-và-bảo-mật).
+> This repo is **not ready for real students**. Running under Compose does not mean it is production-ready or compliant with children's data regulations; see [Children's data and security](#childrens-data-and-security).
 
-## Mục lục
+## Contents
 
-- [Yêu cầu](#yêu-cầu)
-- [Khởi động nhanh](#khởi-động-nhanh)
-- [Cấu hình OpenRouter và embedding](#cấu-hình-openrouter-và-embedding)
-- [Tải ảnh/PDF và tìm kiếm](#tải-ảnhpdf-và-tìm-kiếm)
-- [Biến môi trường](#biến-môi-trường)
-- [Lệnh thường dùng](#lệnh-thường-dùng)
-- [Kiểm thử](#kiểm-thử)
-- [Xử lý sự cố](#xử-lý-sự-cố)
-- [Cấu trúc repo](#cấu-trúc-repo)
-- [Trạng thái triển khai](#trạng-thái-triển-khai)
-- [Dữ liệu trẻ em và bảo mật](#dữ-liệu-trẻ-em-và-bảo-mật)
-- [Tài liệu khác](#tài-liệu-khác)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Configuring OpenRouter and embeddings](#configuring-openrouter-and-embeddings)
+- [Image/PDF upload and search](#imagepdf-upload-and-search)
+- [Environment variables](#environment-variables)
+- [Common commands](#common-commands)
+- [Testing](#testing)
+- [Troubleshooting](#troubleshooting)
+- [Repository layout](#repository-layout)
+- [Implementation status](#implementation-status)
+- [Children's data and security](#childrens-data-and-security)
+- [Other documents](#other-documents)
 
-## Yêu cầu
+## Requirements
 
-Máy chỉ cần:
+You only need:
 
 - **Git**
-- **Docker Engine hoặc Docker Desktop** kèm **Docker Compose v2** (`docker compose version`)
+- **Docker Engine or Docker Desktop** with **Docker Compose v2** (`docker compose version`)
 
-Không cần cài Java, Maven, Node.js hay PostgreSQL trên máy host: mọi bước build, migration và chạy đều diễn ra trong container. Lần build đầu tải image và dependencies nên mất vài phút.
+There is no need to install Java, Maven, Node.js or PostgreSQL on the host: building, migrating and running all happen in containers. The first build downloads images and dependencies, so it takes a few minutes.
 
-## Khởi động nhanh
+## Quick start
 
 ```bash
 git clone <repository-url>
 cd ai-study-guide
 cp .env.example .env
-# (Tuỳ chọn) điền OPENROUTER_API_KEY, OPENROUTER_MODEL, EMBEDDING_MODEL trong .env
+# (Optional) set OPENROUTER_API_KEY, OPENROUTER_MODEL, EMBEDDING_MODEL in .env
 docker compose up --build -d
-docker compose ps                                   # cả 3 service phải "healthy"
+docker compose ps                                   # all 3 services must be "healthy"
 curl -f http://localhost:8080/
 curl -f http://localhost:8080/api/v1/system/status
 # {"status":"ok","llmConfigured":false,"embeddingConfigured":false,"language":"vi-VN"}
 ```
 
-Mở **http://localhost:8080** → *Tạo tài khoản* → *Thêm bài tập*.
+Open **http://localhost:8080** → *Tạo tài khoản* (create an account) → *Thêm bài tập* (add an assignment).
 
-| Service    | Image / build                     | Cổng                    | Ghi chú |
+| Service    | Image / build                     | Port                    | Notes |
 |------------|-----------------------------------|-------------------------|---------|
-| `frontend` | `frontend/Dockerfile` (Nginx)     | `8080` trên host → `80` | SPA + proxy `/api/` sang backend |
-| `backend`  | `backend/Dockerfile` (JRE 21)     | không publish           | Spring Boot, tự chạy Flyway khi start; file upload ở volume `uploads_data` |
-| `db`       | `pgvector/pgvector:0.8.7-pg17`    | không publish           | PostgreSQL 17 + pgvector + unaccent; dữ liệu ở volume `postgres_data` |
+| `frontend` | `frontend/Dockerfile` (Nginx)     | `8080` on host → `80`   | SPA + proxies `/api/` to the backend |
+| `backend`  | `backend/Dockerfile` (JRE 25)     | not published           | Spring Boot, runs Flyway on startup; uploads go to the `uploads_data` volume |
+| `db`       | `pgvector/pgvector:0.8.7-pg17`    | not published           | PostgreSQL 17 + pgvector + unaccent; data in the `postgres_data` volume |
 
-**Không cần key nào để khởi động.** Khi thiếu key, mọi chức năng không dùng AI vẫn chạy: PDF có chữ vẫn được đọc, ingest và tìm kiếm theo từ khoá. Phần cần AI (đọc ảnh, tạo roadmap) báo lỗi tiếng Việt thay vì tạo nội dung giả.
+**No key is needed to start.** Without keys, every non-AI feature works: text-based PDFs are still read, ingested and searchable by keyword. Features that need AI (reading images, generating roadmaps) return an error in Vietnamese instead of producing fake content.
 
-## Cấu hình OpenRouter và embedding
+## Configuring OpenRouter and embeddings
 
-Hệ thống dùng **hai model cố định**, cả hai lấy từ `.env`; client không bao giờ được tự chọn model:
+The system uses **two fixed models**, both read from `.env`; the client can never choose a model:
 
-| Vai trò | Biến | Dùng để | Yêu cầu |
+| Role | Variable | Used for | Requirements |
 |---|---|---|---|
-| Model chính (chat + vision) | `OPENROUTER_MODEL` | Đọc ảnh/PDF scan, mô tả hình vẽ; sau này tạo roadmap và hướng dẫn | Viết tiếng Việt tốt; **có vision (image input)** nếu muốn đọc ảnh |
-| Model embedding | `EMBEDDING_MODEL` | Biến nội dung đề/tệp thành vector để tìm kiếm ngữ nghĩa | Hỗ trợ tiếng Việt; số chiều ≤ 2000 để có HNSW index |
+| Main model (chat + vision) | `OPENROUTER_MODEL` | Reading images/scanned PDFs, describing figures; later, generating roadmaps and guidance | Writes good Vietnamese; **has vision (image input)** if images must be read |
+| Embedding model | `EMBEDDING_MODEL` | Turning assignment/file content into vectors for semantic search | Supports Vietnamese; dimensions ≤ 2000 to get an HNSW index |
 
-1. Tạo key tại <https://openrouter.ai/keys> và nạp credit nếu model yêu cầu.
-2. Chọn model chính tại <https://openrouter.ai/models>. Backend tự kiểm tra model có nhận ảnh hay không (`architecture.input_modalities`); nếu không có vision, trang ảnh sẽ được đánh dấu "cần em gõ lại".
-3. Chọn model embedding: xem danh sách bằng `curl https://openrouter.ai/api/v1/embeddings/models` (ví dụ `openai/text-embedding-3-small`, 1536 chiều).
-4. Điền vào `.env`:
+1. Create a key at <https://openrouter.ai/keys> and add credit if the model requires it.
+2. Pick the main model at <https://openrouter.ai/models>. The backend checks whether the model accepts images (`architecture.input_modalities`); without vision, image pages are marked "cần em gõ lại" (please type it yourself).
+3. Pick an embedding model: list them with `curl https://openrouter.ai/api/v1/embeddings/models` (e.g. `openai/text-embedding-3-small`, 1536 dimensions).
+4. Fill in `.env`:
 
    ```dotenv
-   OPENROUTER_API_KEY=<key của bạn>
-   OPENROUTER_MODEL=<provider>/<model-có-vision>
+   OPENROUTER_API_KEY=<your key>
+   OPENROUTER_MODEL=<provider>/<model-with-vision>
    EMBEDDING_MODEL=<provider>/<embedding-model>
-   # EMBEDDING_API_KEY / EMBEDDING_BASE_URL: để trống thì dùng chung OpenRouter
-   # EMBEDDING_DIMENSIONS=0: dùng số chiều mặc định của model
+   # EMBEDDING_API_KEY / EMBEDDING_BASE_URL: leave empty to reuse OpenRouter
+   # EMBEDDING_DIMENSIONS=0: use the model's default dimensions
    ```
 
-5. Áp dụng: `docker compose up -d backend`. Kiểm tra `curl http://localhost:8080/api/v1/system/status` trả `"llmConfigured":true,"embeddingConfigured":true`.
+5. Apply: `docker compose up -d backend`. Check that `curl http://localhost:8080/api/v1/system/status` returns `"llmConfigured":true,"embeddingConfigured":true`.
 
-Khi bật embedding sau, hoặc đổi sang model embedding khác, backend **tự embed bù** toàn bộ nội dung cũ ở nền (job chạy mỗi phút). Không cần chạy lệnh gì thêm.
+If you enable embeddings later, or switch to another embedding model, the backend **backfills embeddings** for all existing content in the background (the job runs every minute). No extra command is needed.
 
-Mặc định mọi request gửi kèm `provider.data_collection = "deny"` (`LLM_PROVIDER_DATA_COLLECTION`): OpenRouter chỉ định tuyến tới provider **không lưu và không huấn luyện** trên dữ liệu. Một số model không có provider nào đáp ứng điều kiện này và sẽ báo lỗi. Khi đó nên chọn model khác thay vì nới chính sách.
+By default every request includes `provider.data_collection = "deny"` (`LLM_PROVIDER_DATA_COLLECTION`): OpenRouter only routes to providers that **do not store or train on** the data. Some models have no provider that meets this and will fail. In that case, choose another model rather than relaxing the policy.
 
-Key chỉ được truyền vào container **backend**: không có trong frontend, không có trong response, không có trong log.
+Keys are only passed to the **backend** container: they are not in the frontend, responses or logs.
 
-> Tạo roadmap và chat theo bước vẫn trả `503 LLM_NOT_IMPLEMENTED` kể cả khi đã có key, vì phần này chưa được viết.
+> Roadmap generation and per-step chat still return `503 LLM_NOT_IMPLEMENTED` even with a key, because that part has not been written.
 
-## Tải ảnh/PDF và tìm kiếm
+## Image/PDF upload and search
 
-Luồng xử lý (chi tiết ở [docs/architecture.md](docs/architecture.md#ingest-tệp-đính-kèm)):
+Processing flow (details in [docs/architecture.md](docs/architecture.md#attachment-ingest)):
 
-1. **Thêm bài tập → Tải ảnh hoặc PDF** (JPG/PNG/WEBP/PDF, tối đa 5 tệp × 10 MB, PDF ≤ 10 trang).
-2. Backend kiểm tra loại tệp thật bằng magic bytes, chặn PDF có JavaScript, Launch hoặc tệp nhúng (kể cả khi nằm trong object stream nén), chặn ảnh quá lớn, rồi lưu file vào volume riêng tư. Response trả `202` ngay; việc đọc tệp chạy nền.
-3. Mỗi trang PDF được phân loại:
-   - **chữ** → dùng text layer, không gọi AI;
-   - **trang scan / ảnh chụp** → render thành ảnh, model vision **chép lại đề** và mô tả hình;
-   - **chữ + hình vẽ/sơ đồ/bảng** (ảnh nhúng ≥ 4% trang, hoặc nhiều nét vẽ vector) → giữ text layer, model vision **chỉ mô tả hình** (nhãn, số đo, số liệu), không giải bài;
-   - **trang trắng** → bỏ qua.
-4. Nội dung từng trang lưu ở `attachment_pages`, được cắt chunk vào `content_chunks`: **full-text index ngay**, embedding (pgvector) chạy nền.
-5. Màn hình *Kiểm tra lại đề bài* tự cập nhật khi đọc xong. Học sinh sửa chữ và mô tả hình nếu sai, rồi xác nhận. Không có AI hoặc ảnh quá mờ → báo "cần em gõ lại", **không bịa nội dung**.
-6. Ô **Tìm trong bài tập của em** ở Dashboard tìm trong đề đã xác nhận, nội dung tệp và mô tả hình. Gõ không dấu cũng tìm được. Có embedding thì tìm cả theo nghĩa (hybrid, gộp bằng Reciprocal Rank Fusion).
+1. **Add assignment → Upload image or PDF** (JPG/PNG/WEBP/PDF, at most 5 files × 10 MB, PDF ≤ 10 pages).
+2. The backend checks the real file type by magic bytes, blocks PDFs with JavaScript, Launch or embedded files (even inside compressed object streams), blocks oversized images, then saves the file to a private volume. The response is an immediate `202`; reading happens in the background.
+3. Each PDF page is classified:
+   - **text** → use the text layer, no AI call;
+   - **scanned page / photo** → render to an image; the vision model **transcribes the assignment** and describes figures;
+   - **text + drawings/diagrams/tables** (embedded images ≥ 4% of the page, or many vector paths) → keep the text layer; the vision model **only describes the figures** (labels, measurements, data) and does not solve the problem;
+   - **blank page** → skipped.
+4. Page content is stored in `attachment_pages` and chunked into `content_chunks`: **full-text indexed immediately**, with embeddings (pgvector) created in the background.
+5. The *Kiểm tra lại đề bài* (review the assignment) screen updates itself when reading finishes. The student corrects text and figure descriptions if needed, then confirms. Without AI, or if the image is too blurry → it reports "please type it yourself" and **never invents content**.
+6. The **Tìm trong bài tập của em** (search my assignments) box on the Dashboard searches confirmed prompts, file content and figure descriptions. Queries typed without diacritics also match. With embeddings it also searches by meaning (hybrid, merged with Reciprocal Rank Fusion).
 
-File ảnh/PDF gốc tự xoá sau `UPLOAD_RETENTION_DAYS` (mặc định 7 ngày). Nội dung đã trích xuất, chunk và vector được giữ theo vòng đời bài tập, và bị xoá cùng bài hoặc tài khoản.
+Original image/PDF files are deleted automatically after `UPLOAD_RETENTION_DAYS` (default 7). Extracted content, chunks and vectors follow the assignment's lifecycle and are deleted with the assignment or account.
 
-## Biến môi trường
+## Environment variables
 
-Tất cả đều có giá trị mặc định trong [`.env.example`](.env.example) và [`compose.yaml`](compose.yaml).
+All have defaults in [`.env.example`](.env.example) and [`compose.yaml`](compose.yaml).
 
-| Biến | Mặc định | Ý nghĩa |
+| Variable | Default | Meaning |
 |---|---|---|
-| `OPENROUTER_API_KEY` | *(trống)* | Key OpenRouter. Trống thì tắt vision và các tính năng AI. |
-| `OPENROUTER_MODEL` | *(trống)* | Slug model chính cố định (nên có vision). |
-| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Endpoint API. |
-| `LLM_PROVIDER_DATA_COLLECTION` | `deny` | `deny` = chỉ dùng provider không lưu/huấn luyện trên dữ liệu. |
-| `LLM_REQUEST_TIMEOUT_SECONDS` | `45` | Timeout mỗi request tới LLM/embedding. |
-| `LLM_MAX_OUTPUT_TOKENS` | `1200` | Giới hạn token đầu ra mặc định. |
-| `LLM_MAX_REQUESTS_PER_USER_PER_DAY` | `30` | Quota AI mỗi học sinh/ngày. **Mỗi trang cần vision tính là 1 lượt.** |
-| `EMBEDDING_MODEL` | *(trống)* | Slug model embedding. Trống thì chỉ tìm theo từ khoá. |
-| `EMBEDDING_API_KEY` / `EMBEDDING_BASE_URL` | *(trống)* | Trống thì dùng chung OpenRouter. Có thể trỏ tới API OpenAI-compatible khác. |
-| `EMBEDDING_DIMENSIONS` | `0` | `0` = số chiều mặc định của model; > 0 thì gửi tham số `dimensions`. |
-| `EMBEDDING_MAX_SEARCHES_PER_USER_PER_DAY` | `200` | Số lượt tìm kiếm ngữ nghĩa/ngày. Vượt thì tự hạ về tìm theo từ khoá. |
-| `UPLOAD_MAX_FILE_MB` | `10` | Dung lượng tối đa mỗi tệp. Nếu tăng, sửa cả `client_max_body_size` trong [frontend/nginx.conf](frontend/nginx.conf). |
-| `UPLOAD_MAX_PDF_PAGES` | `10` | Số trang PDF tối đa. |
-| `UPLOAD_MAX_FILES_PER_ASSIGNMENT` | `5` | Số tệp tối đa mỗi bài. |
-| `UPLOAD_RETENTION_DAYS` | `7` | Số ngày giữ file gốc. |
-| `DATABASE_PASSWORD` | `local-dev-only-change-me` | Mật khẩu PostgreSQL (dùng chung cho `db` và `backend`). |
-| `APP_PORT` | `8080` | Cổng public trên host. |
-| `SESSION_COOKIE_SECURE` | `false` | `true` khi chạy sau HTTPS. `false` chỉ dùng cho `http://localhost`. |
-| `APP_DEFAULT_LOCALE` | `vi-VN` | Ngôn ngữ mặc định. |
+| `OPENROUTER_API_KEY` | *(empty)* | OpenRouter key. Empty disables vision and AI features. |
+| `OPENROUTER_MODEL` | *(empty)* | Fixed main model slug (should have vision). |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | API endpoint. |
+| `LLM_PROVIDER_DATA_COLLECTION` | `deny` | `deny` = only providers that do not store/train on data. |
+| `LLM_REQUEST_TIMEOUT_SECONDS` | `45` | Timeout of each LLM/embedding request. |
+| `LLM_MAX_OUTPUT_TOKENS` | `1200` | Default output token limit. |
+| `LLM_MAX_REQUESTS_PER_USER_PER_DAY` | `30` | AI quota per student per day. **Each page that needs vision counts as one request.** |
+| `EMBEDDING_MODEL` | *(empty)* | Embedding model slug. Empty means keyword search only. |
+| `EMBEDDING_API_KEY` / `EMBEDDING_BASE_URL` | *(empty)* | Empty reuses OpenRouter. May point to another OpenAI-compatible API. |
+| `EMBEDDING_DIMENSIONS` | `0` | `0` = the model's default dimensions; > 0 sends the `dimensions` parameter. |
+| `EMBEDDING_MAX_SEARCHES_PER_USER_PER_DAY` | `200` | Semantic searches per day. Above it, search falls back to keywords. |
+| `UPLOAD_MAX_FILE_MB` | `10` | Maximum size per file. If raised, also change `client_max_body_size` in [frontend/nginx.conf](frontend/nginx.conf). |
+| `UPLOAD_MAX_PDF_PAGES` | `10` | Maximum PDF pages. |
+| `UPLOAD_MAX_FILES_PER_ASSIGNMENT` | `5` | Maximum files per assignment. |
+| `UPLOAD_RETENTION_DAYS` | `7` | Days to keep original files. |
+| `DATABASE_PASSWORD` | `local-dev-only-change-me` | PostgreSQL password (shared by `db` and `backend`). |
+| `APP_PORT` | `8080` | Public port on the host. |
+| `SESSION_COOKIE_SECURE` | `false` | `true` behind HTTPS. `false` only for `http://localhost`. |
+| `APP_DEFAULT_LOCALE` | `vi-VN` | Default language. |
 
-Các giới hạn trên là **mặc định đề xuất**, cần hiệu chỉnh qua kiểm thử và tải thực tế.
+These limits are **suggested defaults** and need tuning through testing and real load.
 
-## Lệnh thường dùng
+## Common commands
 
 ```bash
-docker compose up --build -d      # build và chạy (hoặc khởi động lại, dữ liệu không mất)
-docker compose ps                 # trạng thái + health
-docker compose logs -f backend    # xem log backend
-docker compose down               # dừng, GIỮ database và file upload
-docker compose down -v            # ⚠️ XOÁ TOÀN BỘ dữ liệu local (database + uploads), không khôi phục được
+docker compose up --build -d      # build and run (or restart; data is kept)
+docker compose ps                 # status + health
+docker compose logs -f backend    # backend logs
+docker compose down               # stop, KEEPING the database and uploads
+docker compose down -v            # ⚠️ DELETES ALL local data (database + uploads), not recoverable
 ```
 
-Nếu có `make`: `make up`, `make down`, `make logs`, `make smoke`, `make reset` (= `down -v`). `make` chỉ là tiện ích, không bắt buộc.
+If you have `make`: `make up`, `make down`, `make logs`, `make smoke`, `make reset` (= `down -v`). `make` is a convenience, not a requirement.
 
-## Kiểm thử
+## Testing
 
-| Loại | Lệnh | Cần gì |
+| Type | Command | Needs |
 |---|---|---|
-| Smoke test stack Compose | `sh infra/scripts/smoke.sh` | stack đang chạy, `curl` |
-| Kiểm tra dữ liệu còn sau restart | làm theo hướng dẫn mà smoke test in ra ở cuối | như trên |
-| Backend unit + integration (Testcontainers pgvector/PG17) | `cd backend && ./mvnw verify` | JDK 21 + Docker |
+| Compose stack smoke test | `sh infra/scripts/smoke.sh` | running stack, `curl` |
+| Check data survives a restart | follow the instructions the smoke test prints at the end | same as above |
+| Backend unit + integration (Testcontainers pgvector/PG17) | `cd backend && ./mvnw verify` | JDK 25 + Docker |
 | Frontend typecheck + Vitest | `docker run --rm -v "$PWD/frontend:/app" -v /app/node_modules -w /app node:22-alpine sh -c "npm ci && npm run typecheck && npm test"` | Docker |
 
-Smoke test kiểm tra: trang `/`, SPA fallback, `/api/v1/system/status` qua Nginx, actuator không bị public, 401/403 JSON tiếng Việt, CSRF, session cookie HttpOnly, đăng ký → tạo bài → xác nhận đề → roadmap trả 503, **upload PDF → ingest theo trang → tìm thấy bằng truy vấn có dấu**, tệp giả mạo bị 415, ảnh khi chưa có AI → "cần em gõ lại", đăng xuất. Khi đã cấu hình AI, smoke test **không** upload ảnh để tránh tốn phí.
+The smoke test checks: the `/` page, SPA fallback, `/api/v1/system/status` through Nginx, actuator not public, Vietnamese 401/403 JSON, CSRF, HttpOnly session cookie, register → create assignment → confirm prompt → roadmap returns 503, **upload PDF → per-page ingest → found by a query with diacritics**, spoofed file rejected with 415, image without AI → "please type it yourself", logout. When AI is configured, the smoke test does **not** upload images, to avoid costs.
 
-Luồng vision + embedding được kiểm thử tự động với **OpenRouter giả** chạy qua HTTP thật (`FakeOpenRouter`, chỉ có trong test). Các ca được kiểm tra: PDF scan → chép đề, PDF có hình → mô tả hình, embedding → pgvector + HNSW index, hybrid search, `llm_usage`, request gửi kèm `data_collection=deny` và không chứa thông tin cá nhân của học sinh. Với model thật, xem [docs/llm-evaluation.md](docs/llm-evaluation.md).
+The vision + embedding flow is tested automatically with a **fake OpenRouter** over real HTTP (`FakeOpenRouter`, tests only). Covered cases: scanned PDF → transcription, PDF with figures → figure description, embeddings → pgvector + HNSW index, hybrid search, `llm_usage`, requests sent with `data_collection=deny` and without student personal data. For real models, see [docs/llm-evaluation.md](docs/llm-evaluation.md).
 
-Kết quả lần kiểm chứng gần nhất (2026-10-19, Docker 29.8 / Compose v5.5): 3 service `healthy`; smoke 27/27; backend 51 test (22 unit + 29 integration), frontend 13 test đều pass; render PDF trong container (font DejaVu) chạy được. **Chưa** kiểm chứng với OpenRouter thật vì chưa có key.
+Last verification (2026-10-19, Docker 29.8 / Compose v5.5): 3 services `healthy`; smoke 27/27; 51 backend tests (22 unit + 29 integration) and 13 frontend tests all passing; PDF rendering in the container (DejaVu font) works. **Not** verified against a real OpenRouter because there was no key.
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) chạy backend `verify`, frontend test/build và smoke test trên Compose.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify`, frontend tests/build and the smoke test on Compose.
 
-## Xử lý sự cố
+## Troubleshooting
 
-| Triệu chứng | Cách xử lý |
+| Symptom | Fix |
 |---|---|
-| `port is already allocated` / không mở được 8080 | Đổi `APP_PORT=8081` trong `.env`, chạy lại `docker compose up -d`, mở `http://localhost:8081`. |
-| Nâng cấp từ bản trước (image `postgres:17-alpine`) → backend lỗi `extension "vector" is not available` hoặc cảnh báo collation | Image DB đã đổi sang `pgvector/pgvector` (Debian). Trên máy dev: `docker compose down -v` (**mất dữ liệu local**) rồi `up` lại. Nếu cần giữ dữ liệu: `pg_dump` từ container cũ rồi restore vào container mới. |
-| `backend` mãi `starting`/`unhealthy` | `docker compose logs backend`. Thường do DB chưa sẵn sàng hoặc sai `DATABASE_PASSWORD`. |
-| Đổi `DATABASE_PASSWORD` sau lần chạy đầu → backend không kết nối được DB | PostgreSQL chỉ đặt mật khẩu khi khởi tạo volume. Đặt lại mật khẩu cũ, **hoặc** `docker compose down -v` (mất dữ liệu). |
-| Lỗi Flyway `checksum mismatch` | Đã sửa một migration đã chạy. Không sửa migration cũ, hãy tạo `V3__...sql`. Trên máy dev có thể reset bằng `down -v`. |
-| Tệp báo "Cần em gõ lại" kèm "AI đọc ảnh chưa được cấu hình" | Chưa có `OPENROUTER_API_KEY`/`OPENROUTER_MODEL`. Điền vào `.env` rồi `docker compose up -d backend`, sau đó tải tệp lại. |
-| "Mô hình AI đang dùng không đọc được ảnh" | Model đã chọn không có vision. Chọn model có input `image`. |
-| "Dịch vụ AI tạm thời không dùng được" khi đọc tệp | Key sai, hết credit, hoặc không có provider thoả `data_collection=deny` cho model đó. Xem `docker compose logs backend` (log chỉ ghi loại lỗi, ví dụ `AUTH_ERROR`, `MODEL_UNAVAILABLE`). |
-| Kết quả tìm kiếm ghi "tìm theo từ khoá" dù đã cấu hình embedding | Kiểm tra `embeddingConfigured` trong `/system/status`, và đợi job embed bù (≤ 1 phút). Học sinh vượt `EMBEDDING_MAX_SEARCHES_PER_USER_PER_DAY` cũng bị hạ về từ khoá. |
-| Log báo `Embedding has N dimensions (> 2000)` | Model embedding quá nhiều chiều để có HNSW index; vẫn tìm được nhưng quét tuần tự. Đặt `EMBEDDING_DIMENSIONS` (nếu model hỗ trợ) hoặc chọn model khác. |
-| Upload báo 413 | Tệp > 10 MB (hoặc > 12 MB ở Nginx). |
-| `CSRF_INVALID` / "Phiên làm việc đã thay đổi" | Tải lại trang. Client tự lấy token mới và thử lại một lần. |
-| Đăng nhập bị khoá 15 phút | Nhập sai mật khẩu 5 lần liên tiếp. Đợi 15 phút hoặc khởi động lại backend. |
-| Bị đăng xuất sau khi restart backend | Session lưu trong bộ nhớ backend. Dữ liệu không mất; tệp đang đọc dở sẽ tự được xử lý lại. |
-| Git Bash trên Windows: `mvnw` báo `\r` | Repo dùng `.gitattributes` với `eol=lf`. Clone lại hoặc `git add --renormalize .`. |
+| `port is already allocated` / port 8080 does not open | Set `APP_PORT=8081` in `.env`, run `docker compose up -d` again, open `http://localhost:8081`. |
+| Upgrading from an older version (image `postgres:17-alpine`) → backend fails with `extension "vector" is not available` or a collation warning | The DB image changed to `pgvector/pgvector` (Debian). On a dev machine: `docker compose down -v` (**loses local data**), then `up` again. To keep data: `pg_dump` from the old container, then restore into the new one. |
+| `backend` stays `starting`/`unhealthy` | `docker compose logs backend`. Usually the DB is not ready or `DATABASE_PASSWORD` is wrong. |
+| Changed `DATABASE_PASSWORD` after the first run → backend cannot connect to the DB | PostgreSQL only sets the password when the volume is initialized. Restore the old password, **or** `docker compose down -v` (loses data). |
+| Flyway `checksum mismatch` error | An applied migration was edited. Do not edit old migrations; create a new `V<n>__...sql`. On a dev machine you can reset with `down -v`. |
+| A file shows "Cần em gõ lại" with "AI đọc ảnh chưa được cấu hình" (image reading is not configured) | `OPENROUTER_API_KEY`/`OPENROUTER_MODEL` are missing. Set them in `.env`, run `docker compose up -d backend`, then upload again. |
+| "Mô hình AI đang dùng không đọc được ảnh" (the model cannot read images) | The chosen model has no vision. Pick a model with `image` input. |
+| "Dịch vụ AI tạm thời không dùng được" (AI service unavailable) while reading a file | Wrong key, no credit, or no provider satisfies `data_collection=deny` for that model. See `docker compose logs backend` (logs only record the error type, e.g. `AUTH_ERROR`, `MODEL_UNAVAILABLE`). |
+| Search results say keyword search although embeddings are configured | Check `embeddingConfigured` in `/system/status` and wait for the backfill job (≤ 1 minute). Students over `EMBEDDING_MAX_SEARCHES_PER_USER_PER_DAY` are also downgraded to keywords. |
+| Log says `Embedding has N dimensions (> 2000)` | The embedding model has too many dimensions for an HNSW index; search still works but scans sequentially. Set `EMBEDDING_DIMENSIONS` (if the model supports it) or pick another model. |
+| Upload returns 413 | File > 10 MB (or > 12 MB at Nginx). |
+| `CSRF_INVALID` / "Phiên làm việc đã thay đổi" (your session changed) | Reload the page. The client fetches a new token and retries once. |
+| Login locked for 15 minutes | Wrong password 5 times in a row. Wait 15 minutes or restart the backend. |
+| Logged out after a backend restart | Sessions are kept in backend memory. No data is lost; half-read files are processed again automatically. |
+| Git Bash on Windows: `mvnw` complains about `\r` | The repo uses `.gitattributes` with `eol=lf`. Re-clone or run `git add --renormalize .`. |
 
-## Cấu trúc repo
+## Repository layout
 
 ```text
 .
-├── PROJECT.md              # Đặc tả sản phẩm + kỹ thuật (nguồn sự thật)
-├── compose.yaml            # Docker Compose duy nhất (db pgvector, backend, frontend)
-├── .env.example            # Mẫu cấu hình, không có secret
-├── backend/                # Java 21, Spring Boot 3.5.16, Maven Wrapper
+├── PROJECT.md              # Product + technical specification (source of truth)
+├── compose.yaml            # The only Docker Compose file (db pgvector, backend, frontend)
+├── .env.example            # Sample configuration, no secrets
+├── backend/                # Java 25, Spring Boot 3.5.16, Maven Wrapper
 │   ├── src/main/java/com/aistudyguide/
-│   │   ├── auth/ security/        # tài khoản, session cookie, CSRF
-│   │   ├── assignment/            # bài tập, xác nhận đề, ownership
-│   │   ├── attachment/            # upload, quét tệp, phân tích PDF, vision, ingest theo trang
-│   │   ├── retrieval/             # chunking, pgvector, embedding, tìm kiếm hybrid
-│   │   ├── llm/                   # OpenRouter client, usage/quota, prompt có version
-│   │   ├── storage/               # lưu file riêng tư, dọn file sau commit
-│   │   ├── roadmap/ progress/ tutoring/ analytics/ health/ common/
-│   └── src/main/resources/        # application*.yml, Flyway V1–V2, prompts/
-├── frontend/               # React 19, TypeScript, Vite 7, Tailwind 4, TanStack Query
-├── infra/scripts/          # smoke.sh + fixtures (PDF/PNG tự sinh)
+│   │   ├── controller/<feature>/  # REST endpoints
+│   │   ├── services/<feature>/    # business logic, grouped by feature
+│   │   │   ├── assignment/        # assignments, prompt confirmation, ownership
+│   │   │   ├── attachment/        # upload, file scanning, PDF analysis, vision, per-page ingest
+│   │   │   ├── retrieval/         # chunking, embedding, hybrid search
+│   │   │   ├── llm/               # OpenRouter client, usage/quota, versioned prompts
+│   │   │   ├── storage/           # private file storage, post-commit file cleanup
+│   │   │   └── auth/ roadmap/ progress/ tutoring/ analytics/
+│   │   ├── repo/<feature>/        # data access: JPA, JdbcClient, pgvector
+│   │   ├── dto/request/ response/ # request/response records
+│   │   ├── entity/<feature>/      # JPA entities
+│   │   ├── security/              # session cookie, CSRF
+│   │   └── common/                # config/ event/ exception/ filter/ lib/
+│   └── src/main/resources/        # application*.yml, Flyway migrations, prompts/
+├── frontend/               # React 19, TypeScript, Vite 7, Tailwind 4, TanStack Query, GSAP, Lenis, React Bits
+├── infra/scripts/          # smoke.sh + fixtures (generated PDF/PNG)
 ├── docs/                   # api, architecture, data-retention, llm-evaluation
-└── tests/ai-safety-cases/  # bộ ca kiểm thử chống lộ đáp án / prompt injection / đọc tệp
+└── tests/ai-safety-cases/  # test cases against answer leaks / prompt injection / file reading
 ```
 
-## Trạng thái triển khai
+## Implementation status
 
-| Hạng mục (PROJECT.md §15) | Trạng thái |
+| Item (PROJECT.md §15) | Status |
 |---|---|
-| Monorepo, Compose một lệnh, Dockerfiles multi-stage, healthchecks | ✅ đã kiểm chứng |
-| Spring Boot + PostgreSQL 17 + pgvector + Flyway V1–V2, `ddl-auto=validate` | ✅ |
-| Đăng ký bút danh/username, session HttpOnly, CSRF, khoá tạm khi đăng nhập sai | ✅ |
-| `/me` xem/sửa/xoá tài khoản (xoá cascade cả file, chunk, vector) | ✅ |
-| Bài tập nhập text: tạo (idempotency), danh sách, chi tiết, xác nhận đề, xoá | ✅ |
-| **Upload ảnh/PDF**: magic bytes, chặn nội dung chủ động, giới hạn dung lượng/trang/kích thước ảnh, lưu riêng tư, xử lý nền | ✅ |
-| **PDF có hình**: phân loại trang, render + vision chép trang scan, vision mô tả hình vẽ/sơ đồ/bảng | ✅ (đã test với OpenRouter giả, **chưa** test với model thật) |
-| **Ingest**: `attachment_pages` → `content_chunks` (tsvector + pgvector), embed bù, đổi model thì embed lại | ✅ |
-| **Tìm kiếm** hybrid (không dấu + ngữ nghĩa, RRF), `retrieveContext` cho Phase 2 | ✅ |
-| Xoá file gốc sau 7 ngày, dọn file mồ côi, xử lý lại việc dở dang sau restart | ✅ |
-| Ownership mọi endpoint (404, không lộ tài nguyên người khác) | ✅ có test |
-| Tiến độ bước tự đánh dấu, thống kê, báo cáo feedback | ✅ |
-| UI tiếng Việt đủ các màn hình MVP + upload + tìm kiếm | ✅ |
-| **Tạo roadmap** (prompt `roadmap.txt` + `retrieveContext`, validate schema + leakage) | ⏳ Phase 2: hiện trả 503 |
-| **Chat theo bước**, hint 1→3, safety redirect | ⏳ Phase 3: hiện trả 503 |
-| Antivirus thật (ClamAV) thay `BasicMalwareScanner`, sửa hướng ảnh theo EXIF | ⏳ trước production |
-| Runner cho AI safety cases, E2E Playwright, accessibility audit, xuất dữ liệu | ⏳ Phase 3–4 |
+| Monorepo, one-command Compose, multi-stage Dockerfiles, healthchecks | ✅ verified |
+| Spring Boot + PostgreSQL 17 + pgvector + Flyway, `ddl-auto=validate` | ✅ |
+| Display name/username registration, HttpOnly session, CSRF, temporary lockout on failed logins | ✅ |
+| `/me` view/update/delete account (cascade deletes files, chunks, vectors) | ✅ |
+| Typed assignments: create (idempotency), list, detail, confirm prompt, delete | ✅ |
+| **Image/PDF upload**: magic bytes, active content blocking, size/page/dimension limits, private storage, background processing | ✅ |
+| **PDFs with figures**: page classification, render + vision transcription of scanned pages, vision description of drawings/diagrams/tables | ✅ (tested with a fake OpenRouter, **not** with a real model) |
+| **Ingest**: `attachment_pages` → `content_chunks` (tsvector + pgvector), embedding backfill, re-embed on model change | ✅ |
+| **Hybrid search** (accent-insensitive + semantic, RRF), `retrieveContext` for Phase 2 | ✅ |
+| Delete originals after 7 days, clean up orphan files, reprocess unfinished work after restart | ✅ |
+| Ownership on every endpoint (404, other users' resources are never revealed) | ✅ tested |
+| Self-marked step progress, statistics, feedback reports | ✅ |
+| Vietnamese UI for all MVP screens + upload + search | ✅ |
+| **Roadmap generation** (`roadmap.txt` prompt + `retrieveContext`, schema + leakage validation) | ⏳ Phase 2: currently returns 503 |
+| **Per-step chat**, hints 1→3, safety redirect | ⏳ Phase 3: currently returns 503 |
+| Real antivirus (ClamAV) replacing `BasicMalwareScanner`, EXIF image orientation fix | ⏳ before production |
+| AI safety case runner, Playwright E2E, accessibility audit, data export | ⏳ Phase 3–4 |
 
-Gợi ý tiếp theo: `roadmap/RoadmapGenerator` dùng `OpenRouterChatClient` + `SearchService.retrieveContext(userId, assignmentId, ...)` để đưa các đoạn đề và mô tả hình liên quan vào prompt.
+Suggested next step: `services/roadmap/RoadmapGenerator` uses `OpenRouterChatClient` + `SearchService.retrieveContext(userId, assignmentId, ...)` to put the relevant prompt passages and figure descriptions into the prompt.
 
-## Dữ liệu trẻ em và bảo mật
+## Children's data and security
 
-- **Chưa tuân thủ pháp lý.** Checkbox "đã đọc cùng bố mẹ" khi đăng ký chỉ là **placeholder** (`consent_records.verified_at = NULL`). Trước khi pilot với học sinh thật, cần người có chuyên môn rà soát quy định hiện hành của Việt Nam về dữ liệu cá nhân và trẻ em. Xem [docs/data-retention.md](docs/data-retention.md).
-- Chỉ thu thập dữ liệu tối thiểu: bút danh, username, lớp, mật khẩu (BCrypt), email tuỳ chọn. **Không lưu tên tệp gốc** (thường chứa tên thật). Prompt vision yêu cầu bỏ qua họ tên, lớp, trường có trong ảnh.
-- **Bên thứ ba:** khi bật AI, ảnh trang đề được gửi tới model vision, còn nội dung đề/tệp đã trích xuất được gửi tới model embedding (qua OpenRouter, mặc định `data_collection=deny`). Không gửi username, email hay mật khẩu. Người dùng được thông báo ở trang đăng ký và trang Quyền riêng tư.
-- File upload nằm ở volume riêng tư, không có endpoint tải file gốc, storage key là UUID ngẫu nhiên.
-- Session cookie `SG_SESSION` có `HttpOnly` và `SameSite=Lax`; CSRF bắt buộc cho mọi thao tác ghi. Không dùng JWT.
-- Log chỉ ghi requestId, loại lỗi, status. Không ghi đề bài, nội dung tệp, chat hay mật khẩu.
-- Chạy local qua HTTP (`SESSION_COOKIE_SECURE=false`) chỉ dùng cho phát triển. Môi trường thật cần HTTPS, secrets manager, backup mã hoá và antivirus thật.
+- **Not legally compliant yet.** The "read with a parent" checkbox at registration is only a **placeholder** (`consent_records.verified_at = NULL`). Before any pilot with real students, a qualified person must review Vietnam's current regulations on personal and children's data. See [docs/data-retention.md](docs/data-retention.md).
+- Only minimal data is collected: display name, username, grade, password (BCrypt), optional email. **Original file names are not stored** (they often contain real names). The vision prompt instructs the model to skip names, classes and schools visible in images.
+- **Third parties:** when AI is enabled, images of assignment pages are sent to the vision model, and extracted assignment/file content is sent to the embedding model (through OpenRouter, `data_collection=deny` by default). Usernames, emails and passwords are not sent. Users are told on the registration page and the privacy page.
+- Uploads live on a private volume, there is no endpoint to download originals, and storage keys are random UUIDs.
+- The `SG_SESSION` session cookie is `HttpOnly` and `SameSite=Lax`; CSRF is required for every write. No JWT.
+- Logs only record requestId, error type and status. They never record assignments, file content, chat or passwords.
+- Running locally over HTTP (`SESSION_COOKIE_SECURE=false`) is for development only. A real environment needs HTTPS, a secrets manager, encrypted backups and a real antivirus.
 
-## Tài liệu khác
+## Other documents
 
-- [docs/api.md](docs/api.md): REST API v1, mã lỗi, ví dụ.
-- [docs/architecture.md](docs/architecture.md): kiến trúc, pipeline ingest, pgvector, quyết định kỹ thuật.
-- [docs/data-retention.md](docs/data-retention.md): dữ liệu thu thập, thời hạn lưu, quy trình xoá (bản nháp).
-- [docs/llm-evaluation.md](docs/llm-evaluation.md): chọn model chính, model embedding, release gate.
-- [tests/ai-safety-cases/README.md](tests/ai-safety-cases/README.md): bộ ca kiểm thử AI.
-- [CLAUDE.md](CLAUDE.md): hướng dẫn cho coding agent làm việc trên repo.
+- [docs/api.md](docs/api.md): REST API v1, error codes, examples.
+- [docs/architecture.md](docs/architecture.md): architecture, ingest pipeline, pgvector, technical decisions.
+- [docs/data-retention.md](docs/data-retention.md): data collected, retention periods, deletion procedures (draft).
+- [docs/llm-evaluation.md](docs/llm-evaluation.md): choosing the main and embedding models, release gate.
+- [docs/deploy-vercel-railway.md](docs/deploy-vercel-railway.md): deploying the frontend to Vercel and the backend to Railway.
+- [tests/ai-safety-cases/README.md](tests/ai-safety-cases/README.md): AI test cases.
+- [CLAUDE.md](CLAUDE.md): guidance for coding agents working on this repo.

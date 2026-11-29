@@ -12,11 +12,12 @@ import {
 } from '../features/assignments/api';
 import { errorMessage } from '../lib/api/client';
 import type { Grade } from '../lib/api/types';
-import { ACCEPTED_FILE_TYPES, GRADES, MAX_FILES, MAX_PROMPT_CHARS, SUBJECTS, UNKNOWN_SUBJECT } from '../lib/constants';
+import { ACCEPTED_FILE_TYPES, GRADES, MAX_FILES, MAX_PROMPT_CHARS, SUBJECT } from '../lib/constants';
 
 /**
- * Màn hình "xác nhận đề bài đã nhận diện" (PROJECT.md §4.1 bước 4). Với ảnh/PDF, nội dung AI đọc được (kể cả
- * mô tả hình) hiện ở đây để học sinh sửa trước khi xác nhận. Chỉ đề đã xác nhận mới được gửi tới AI tạo lộ trình.
+ * Screen for confirming the recognized assignment (PROJECT.md §4.1 step 4). For images/PDFs, the content the AI read
+ * (including figure descriptions) appears here for the student to edit before confirming. Only a confirmed assignment is
+ * sent to the AI to create a roadmap.
  */
 export function ConfirmPromptPage() {
   const { id = '' } = useParams();
@@ -30,7 +31,6 @@ export function ConfirmPromptPage() {
   const removeFile = useDeleteAttachment(id);
 
   const [text, setText] = useState('');
-  const [subject, setSubject] = useState('');
   const [grade, setGrade] = useState<Grade>(6);
   const [initialised, setInitialised] = useState(false);
   const [edited, setEdited] = useState(false);
@@ -48,13 +48,12 @@ export function ConfirmPromptPage() {
 
   useEffect(() => {
     if (!initialised && assignment.data) {
-      setSubject(assignment.data.subject ?? '');
       setGrade(assignment.data.grade);
       setInitialised(true);
     }
   }, [initialised, assignment.data]);
 
-  // Điền nội dung đọc được vào ô sửa khi xử lý xong, trừ khi em đã tự sửa.
+  // Put the recognized content into the editor once processing finishes, unless the student already edited it.
   useEffect(() => {
     if (extraction.data && !extraction.data.processing && !edited) {
       setText(assignment.data?.confirmedPromptText ?? extraction.data.text ?? '');
@@ -72,7 +71,7 @@ export function ConfirmPromptPage() {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     confirm.mutate(
-      { promptText: text, subject: subject || UNKNOWN_SUBJECT, grade },
+      { promptText: text, grade },
       { onSuccess: () => navigate(`/assignments/${id}`) },
     );
   }
@@ -129,7 +128,7 @@ export function ConfirmPromptPage() {
             </div>
           ) : (
             <Alert tone="info">
-              Em đọc kỹ và sửa nếu đề bị sai, thiếu chữ, thiếu số liệu hoặc mô tả hình chưa đúng. AI chỉ dùng đúng nội dung
+              Em đọc kỹ và sửa nếu đề bị sai chính tả, thiếu chữ, sai cách xuống dòng của thơ hoặc mô tả hình chưa đúng. AI chỉ dùng đúng nội dung
               em xác nhận ở đây.
             </Alert>
           )}
@@ -160,14 +159,10 @@ export function ConfirmPromptPage() {
                 </option>
               ))}
             </SelectField>
-            <SelectField label="Môn học" value={subject} onChange={(e) => setSubject(e.target.value)}>
-              <option value="">{UNKNOWN_SUBJECT}</option>
-              {SUBJECTS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </SelectField>
+            <div className="flex flex-col justify-end gap-1">
+              <span className="text-sm font-medium text-slate-800">Môn học</span>
+              <p className="flex min-h-11 items-center text-sm font-semibold text-teal-800">{SUBJECT}</p>
+            </div>
           </div>
           {confirm.isError && <Alert tone="error">{errorMessage(confirm.error)}</Alert>}
           <div className="flex flex-wrap gap-2">

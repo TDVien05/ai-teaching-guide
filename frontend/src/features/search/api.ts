@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
 import type { SearchResponse } from '../../lib/api/types';
 
-/** Tìm trong đề bài và nội dung tệp của chính em (từ khoá + ngữ nghĩa nếu đã cấu hình embedding). */
+/** Searches your own assignments and file content (keywords + semantic if embedding is configured). */
 export function useSearch(query: string) {
   const q = query.trim();
   return useQuery({

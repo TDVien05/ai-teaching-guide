@@ -5,7 +5,7 @@ import { useCreateAssignment } from '../features/assignments/api';
 import { useMe } from '../features/auth/api';
 import { ApiError, api, errorMessage } from '../lib/api/client';
 import type { Attachment, Grade } from '../lib/api/types';
-import { ACCEPTED_FILE_TYPES, GRADES, MAX_FILES, MAX_FILE_MB, MAX_PROMPT_CHARS, SUBJECTS, UNKNOWN_SUBJECT } from '../lib/constants';
+import { ACCEPTED_FILE_TYPES, GRADES, MAX_FILES, MAX_FILE_MB, MAX_PROMPT_CHARS, SUBJECT } from '../lib/constants';
 import { newIdempotencyKey } from '../lib/format';
 
 type Mode = 'TEXT' | 'FILE';
@@ -13,12 +13,11 @@ type Mode = 'TEXT' | 'FILE';
 export function CreateAssignmentPage() {
   const me = useMe();
   const navigate = useNavigate();
-  // Một key cho mỗi lần mở form: bấm gửi hai lần không tạo hai bài.
+  // One key per form opening: submitting twice does not create two assignments.
   const [idempotencyKey] = useState(newIdempotencyKey);
   const create = useCreateAssignment(idempotencyKey);
   const [mode, setMode] = useState<Mode>('TEXT');
   const [grade, setGrade] = useState<Grade>(me.data?.grade ?? 6);
-  const [subject, setSubject] = useState('');
   const [title, setTitle] = useState('');
   const [promptText, setPromptText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -47,7 +46,6 @@ export function CreateAssignmentPage() {
     create.mutate(
       {
         grade,
-        subject: subject || undefined,
         title: title || undefined,
         inputType,
         promptText: mode === 'TEXT' ? promptText : '',
@@ -80,7 +78,7 @@ export function CreateAssignmentPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Thêm bài tập" description="Nhập hoặc tải đề bài, sau đó em kiểm tra lại trước khi nhờ AI lập lộ trình." />
+      <PageHeader title="Thêm bài tập" description="Nhập hoặc tải đề Ngữ văn, sau đó em kiểm tra lại trước khi nhờ AI lập lộ trình." />
       <Card>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -91,23 +89,14 @@ export function CreateAssignmentPage() {
                 </option>
               ))}
             </SelectField>
-            <SelectField
-              label="Môn học"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              hint="Nếu chưa chắc, em chọn “Chưa rõ”."
-            >
-              <option value="">{UNKNOWN_SUBJECT}</option>
-              {SUBJECTS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </SelectField>
+            <div className="flex flex-col justify-end gap-1">
+              <span className="text-sm font-medium text-slate-800">Môn học</span>
+              <p className="flex min-h-11 items-center text-sm font-semibold text-teal-800">{SUBJECT}</p>
+            </div>
           </div>
           <TextField
             label="Tiêu đề (không bắt buộc)"
-            placeholder="Ví dụ: Bài tập về tỉ lệ"
+            placeholder="Ví dụ: Cảm nhận bài ca dao về tình mẹ"
             value={title}
             maxLength={120}
             onChange={(e) => setTitle(e.target.value)}
@@ -128,7 +117,7 @@ export function CreateAssignmentPage() {
           {mode === 'TEXT' ? (
             <TextArea
               label="Đề bài"
-              hint={`${promptText.length}/${MAX_PROMPT_CHARS} ký tự. Chép đúng đề, không cần ghi tên hay trường của em.`}
+              hint={`${promptText.length}/${MAX_PROMPT_CHARS} ký tự. Chép đúng đề và ngữ liệu, không cần ghi tên hay trường của em.`}
               value={promptText}
               maxLength={MAX_PROMPT_CHARS}
               onChange={(e) => setPromptText(e.target.value)}

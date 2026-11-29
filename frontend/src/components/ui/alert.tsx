@@ -1,8 +1,11 @@
 import { cva, type VariantProps } from 'class-variance-authority';
+import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
 import { type ReactNode } from 'react';
 import { cn } from '../../lib/utils';
 
-const alertVariants = cva('rounded-lg border px-4 py-3 text-sm', {
+const ICONS = { error: XCircle, info: Info, success: CheckCircle2, warning: AlertTriangle };
+
+const alertVariants = cva('flex gap-3 rounded-xl border px-4 py-3 text-sm', {
   variants: {
     tone: {
       error: 'border-rose-300 bg-rose-50 text-rose-900',
@@ -21,10 +24,14 @@ type AlertProps = VariantProps<typeof alertVariants> & {
 };
 
 function Alert({ tone = 'info', title, children, className }: AlertProps) {
+  const Icon = ICONS[tone ?? 'info'];
   return (
     <div role={tone === 'error' ? 'alert' : 'status'} className={cn(alertVariants({ tone }), className)}>
-      {title && <p className="font-semibold">{title}</p>}
-      {children && <div className={title ? 'mt-1' : ''}>{children}</div>}
+      <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="min-w-0 flex-1">
+        {title && <p className="font-semibold">{title}</p>}
+        {children && <div className={title ? 'mt-1' : ''}>{children}</div>}
+      </div>
     </div>
   );
 }

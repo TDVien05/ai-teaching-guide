@@ -62,7 +62,7 @@ describe('routing & pages', () => {
 
   it('confirm page shows per-page extraction status, figure info and warnings for uploaded files', async () => {
     const detail = {
-      id: 'a2', title: 'Bài từ tệp', subject: 'Toán', grade: 8, inputType: 'PDF', status: 'DRAFT',
+      id: 'a2', title: 'Bài từ tệp', subject: 'Ngữ văn', grade: 8, inputType: 'PDF', status: 'DRAFT',
       draftPromptText: 'Bai 2', confirmedPromptText: null, confirmedAt: null,
       createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', roadmap: null,
     };
@@ -72,7 +72,7 @@ describe('routing & pages', () => {
       'GET /api/v1/assignments/a2/extraction': () =>
         jsonResponse({
           assignmentId: 'a2', inputType: 'PDF', requiresConfirmation: true, processing: false,
-          text: 'Bai 2: Cho tam giac ABC.\n[Mô tả hình – trang 1]\n- Tam giác vuông tại A',
+          text: 'Bai 2: Doc bai ca dao.\n[Mô tả hình – trang 1]\n- Tranh vẽ một em bé tưới cây',
           warnings: ['Trang 2 mờ hoặc không đọc được chữ.'],
           attachments: [{
             id: 'f1', mediaType: 'application/pdf', sizeBytes: 204800, pageCount: 2, scanStatus: 'CLEAN',
@@ -92,7 +92,7 @@ describe('routing & pages', () => {
     expect(screen.getByText('Trang 2 mờ hoặc không đọc được chữ.')).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByLabelText('Nội dung đề bài')).toHaveValue(
-        'Bai 2: Cho tam giac ABC.\n[Mô tả hình – trang 1]\n- Tam giác vuông tại A',
+        'Bai 2: Doc bai ca dao.\n[Mô tả hình – trang 1]\n- Tranh vẽ một em bé tưới cây',
       ),
     );
     expect(screen.getByRole('button', { name: 'Em đã kiểm tra, xác nhận đề' })).toBeEnabled();
@@ -114,7 +114,7 @@ describe('routing & pages', () => {
       'GET /api/v1/me': () => jsonResponse(user),
       'GET /api/v1/assignments/a1': () =>
         jsonResponse({
-          id: 'a1', title: 'Bài tập về tỉ lệ', subject: 'Toán', grade: 7, inputType: 'TEXT', status: 'CONFIRMED',
+          id: 'a1', title: 'Cảm nhận bài ca dao', subject: 'Ngữ văn', grade: 7, inputType: 'TEXT', status: 'CONFIRMED',
           draftPromptText: 'Đề', confirmedPromptText: 'Đề', confirmedAt: '2026-10-01T00:00:00Z',
           createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z', roadmap: null,
         }),

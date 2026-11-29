@@ -1,11 +1,21 @@
+import { ArrowUp, Feather, ListTree, PenLine, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { MarkdownContent } from '../components/MarkdownContent';
+import { Reveal } from '../components/motion/Reveal';
+import SplitText from '../components/motion/SplitText';
 import { TutorIcon } from '../components/TutorIcon';
 import { Button } from '../components/ui';
 import { useMe } from '../features/auth/api';
 import { useSendGeneralMessage } from '../features/chat/api';
 import { CHAT_HISTORY_EVENT, loadChatStore, newConversation, newId, saveChatStore, type ChatStore, type LocalMessage } from '../features/chat/localHistory';
+
+const SUGGESTIONS = [
+  { text: 'Làm sao để nhận ra biện pháp tu từ?', icon: Sparkles },
+  { text: 'Hướng dẫn em viết đoạn văn nghị luận', icon: PenLine },
+  { text: 'Cách cảm nhận một khổ thơ', icon: Feather },
+  { text: 'Giúp em lập dàn ý bài văn kể chuyện', icon: ListTree },
+];
 
 export function DashboardPage() {
   const me = useMe();
@@ -26,7 +36,7 @@ export function DashboardPage() {
     if (activeStoreKey !== storeKey) return;
     saveChatStore(storeKey, chatStore);
     const conversation = conversationRef.current;
-    if (conversation) {
+    if (conversation && messages.length > 0) {
       if (typeof conversation.scrollTo === 'function') {
         conversation.scrollTo({ top: conversation.scrollHeight, behavior: 'smooth' });
       } else {
@@ -129,21 +139,43 @@ export function DashboardPage() {
           <div className="flex items-center gap-2">
             <TutorIcon className="h-11 w-11" />
             <span>
-              <span className="block text-sm font-bold text-slate-900">Trợ giảng AI</span>
-              <span className="hidden text-xs text-slate-500 sm:block">Giải thích, hướng dẫn và đồng hành cùng em trong hành trình học tập</span>
+              <span className="block text-sm font-bold text-slate-900">Trợ giảng Ngữ văn</span>
+              <span className="hidden text-xs text-slate-500 sm:block">Đọc hiểu, tiếng Việt và tập làm văn cho học sinh lớp 6–9</span>
             </span>
           </div>
-          <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:block">Học tập</span>
+          <span className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:block">Ngữ văn</span>
         </div>
 
         <div ref={conversationRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-gradient-to-b from-[#f5fafb] to-white">
           {messages.length === 0 ? (
-            <div className="w-full px-5 py-12 text-left sm:px-8 lg:px-12">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Hôm nay em muốn học gì?</h1>
-              <p className="mt-3 text-sm leading-6 text-slate-500">Đặt câu hỏi về bất kỳ môn học nào. Không cần tải bài tập lên — trợ giảng sẽ cùng em tìm hiểu từng bước.</p>
-              <div className="mt-7 grid gap-2 text-left sm:grid-cols-2">
-                {['Giải thích giúp em cách giải phương trình', 'Vì sao có ngày và đêm?', 'Hướng dẫn em viết đoạn văn nghị luận', 'Cho em vài bài tập về phân số'].map((suggestion) => (
-                  <button key={suggestion} type="button" onClick={() => setDraft(suggestion)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-600 hover:border-slate-300 hover:bg-slate-50">{suggestion}</button>
+            <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-5 py-10 text-center sm:px-8 sm:py-14">
+              <Reveal>
+                <span className="flex h-24 w-24 items-center justify-center rounded-[2rem] bg-gradient-to-br from-teal-100 to-amber-100 shadow-inner">
+                  <TutorIcon className="h-20 w-20" />
+                </span>
+              </Reveal>
+              <SplitText
+                tag="h1"
+                text="Hôm nay em muốn học gì?"
+                className="mt-6 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+                splitType="words"
+                trigger="load"
+                delay={70}
+                duration={0.6}
+                from={{ opacity: 0, y: 18 }}
+                to={{ opacity: 1, y: 0 }}
+              />
+              <p className="mt-3 max-w-xl text-sm leading-6 text-slate-600">Đặt câu hỏi về môn Ngữ văn. Không cần tải bài tập lên — trợ giảng sẽ cùng em tìm hiểu từng bước.</p>
+              <div className="mt-8 grid w-full gap-3 text-left sm:grid-cols-2">
+                {SUGGESTIONS.map(({ text, icon: Icon }, index) => (
+                  <Reveal key={text} index={index + 1} className="h-full">
+                    <button type="button" onClick={() => setDraft(text)} className="surface group flex h-full w-full items-center gap-3 px-4 py-4 text-sm font-medium text-slate-700 transition hover:-translate-y-0.5 hover:border-teal-400 hover:text-teal-900">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 transition group-hover:bg-teal-700 group-hover:text-white">
+                        <Icon aria-hidden className="h-5 w-5" />
+                      </span>
+                      {text}
+                    </button>
+                  </Reveal>
                 ))}
               </div>
             </div>
@@ -151,9 +183,9 @@ export function DashboardPage() {
             <ul className="flex w-full flex-col gap-8 px-5 py-8 sm:px-8 lg:px-12" aria-live="polite">
               {messages.map((message) => {
                 const mine = message.sender === 'STUDENT';
-                return <li key={message.id} className={`flex gap-3 ${mine ? 'justify-end' : 'justify-start'}`}>
+                return <li key={message.id} className={`message-in flex gap-3 ${mine ? 'justify-end' : 'justify-start'}`}>
                   {!mine && <TutorIcon className="mt-0.5 h-10 w-10" />}
-                  <div className={`${mine ? 'max-w-[85%] rounded-[1.4rem] border border-slate-200/80 bg-white px-5 py-3 shadow-sm' : 'w-full min-w-0 rounded-2xl border border-slate-100 bg-white/90 px-5 py-3 shadow-sm'} overflow-hidden text-[15px] leading-7 text-slate-800`}>
+                  <div className={`${mine ? 'max-w-[85%] rounded-[1.4rem] rounded-br-md bg-teal-800 px-5 py-3 text-white shadow-sm' : 'surface w-full min-w-0 px-5 py-3 text-slate-800'} overflow-hidden text-[15px] leading-7`}>
                     {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
                   </div>
                 </li>;
@@ -167,8 +199,8 @@ export function DashboardPage() {
           <div className="w-full">
             {(send.isError || jobError) && <p role="alert" className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{jobError || send.error?.message}</p>}
             <form onSubmit={onSubmit} className="chat-composer flex items-end gap-2 rounded-[1.6rem] border border-slate-200 bg-white p-2 shadow-[0_8px_30px_-14px_rgba(15,23,42,0.35)] transition">
-              <textarea aria-label="Tin nhắn cho trợ giảng" placeholder="Hỏi bất cứ điều gì" value={draft} maxLength={2000} rows={1} disabled={send.isPending || Boolean(pendingJobId)} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="max-h-40 min-h-10 flex-1 resize-y border-0 bg-transparent px-3 py-2.5 text-base leading-6 text-slate-900 outline-none placeholder:text-slate-400 disabled:cursor-wait disabled:opacity-60" />
-              <Button type="submit" aria-label="Gửi tin nhắn" disabled={!draft.trim() || send.isPending || Boolean(pendingJobId)} className="h-10 min-h-10 w-10 rounded-full p-0">↑</Button>
+              <textarea aria-label="Tin nhắn cho trợ giảng" placeholder="Hỏi về môn Ngữ văn" value={draft} maxLength={2000} rows={1} disabled={send.isPending || Boolean(pendingJobId)} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="max-h-40 min-h-10 flex-1 resize-y border-0 bg-transparent px-3 py-2.5 text-base leading-6 text-slate-900 outline-none placeholder:text-slate-400 disabled:cursor-wait disabled:opacity-60" />
+              <Button type="submit" aria-label="Gửi tin nhắn" disabled={!draft.trim() || send.isPending || Boolean(pendingJobId)} className="h-11 min-h-11 w-11 rounded-full p-0"><ArrowUp aria-hidden className="h-5 w-5" /></Button>
             </form>
             <p className="mt-2 text-center text-[11px] text-slate-400">AI có thể mắc lỗi. Em hãy kiểm tra lại thông tin quan trọng.</p>
           </div>

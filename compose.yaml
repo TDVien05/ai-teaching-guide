@@ -1,7 +1,7 @@
-# AI Study Guide — Docker Compose (canonical, chạy từ thư mục gốc repo)
+# AI Study Guide: Docker Compose (canonical, run from the repository root)
 #   cp .env.example .env
 #   docker compose up --build -d
-# Public: http://localhost:${APP_PORT:-8080}  (db và backend không publish cổng ra host)
+# Public: http://localhost:${APP_PORT:-8080}  (db and backend publish no ports to the host)
 
 name: ai-study-guide
 

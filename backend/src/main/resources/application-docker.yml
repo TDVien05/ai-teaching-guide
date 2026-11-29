@@ -1,4 +1,4 @@
-# Profile cho Docker Compose: mọi giá trị đến từ biến môi trường do compose.yaml truyền vào.
+# Docker Compose profile: every value comes from environment variables passed in by compose.yaml.
 spring:
   datasource:
     url: ${DATABASE_URL}

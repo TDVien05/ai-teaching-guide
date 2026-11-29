@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { useSearch } from '../features/search/api';
-import { UNKNOWN_SUBJECT } from '../lib/constants';
+import { SUBJECT } from '../lib/constants';
 import { QueryError } from './QueryError';
 import { Badge, EmptyState, LoadingBlock } from './ui';
 
@@ -37,7 +37,7 @@ export function SearchResults({ query }: { query: string }) {
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-600">
-                {h.subject ?? UNKNOWN_SUBJECT} · Lớp {h.grade}
+                {h.subject ?? SUBJECT} · Lớp {h.grade}
               </p>
               <p className="mt-2 text-sm text-slate-700">{h.snippet}</p>
             </Link>

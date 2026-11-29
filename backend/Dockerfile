@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# ---- Build stage: JDK 21 + Maven Wrapper (không cần Maven trên máy host) ----
-FROM eclipse-temurin:21-jdk-alpine AS build
+# ---- Build stage: JDK 25 + Maven Wrapper (no Maven needed on the host) ----
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 
-# Copy wrapper + pom trước để cache dependencies.
+# Copy the wrapper and pom first to cache dependencies.
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw \
@@ -14,12 +14,12 @@ COPY src src
 RUN ./mvnw -B -ntp -DskipTests package \
     && cp target/app.jar /workspace/app.jar
 
-# ---- Runtime stage: JRE 21, non-root ----
-FROM eclipse-temurin:21-jre-alpine
+# ---- Runtime stage: JRE 25, non-root ----
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
-# BusyBox wget có sẵn trong Alpine (dùng cho healthcheck).
-# fontconfig + DejaVu: PDFBox cần font hệ thống để render trang PDF (dùng font thay thế khi PDF không nhúng font).
+# BusyBox wget ships with Alpine (used by the healthcheck).
+# fontconfig + DejaVu: PDFBox needs system fonts to render PDF pages (substitute fonts when the PDF embeds none).
 RUN apk add --no-cache fontconfig ttf-dejavu \
     && addgroup -S app && adduser -S -G app app \
     && mkdir -p /app/uploads && chown -R app:app /app

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { QueryError } from '../components/QueryError';
+import { ProgressBar } from '../components/motion/ProgressBar';
+import { Reveal } from '../components/motion/Reveal';
 import { AssignmentStatusBadge, StepStatusBadge } from '../components/StatusBadges';
 import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader } from '../components/ui';
 import { useAssignment, useDeleteAssignment } from '../features/assignments/api';
 import { useCreateRoadmap } from '../features/roadmaps/api';
 import { ApiError, errorMessage } from '../lib/api/client';
-import { UNKNOWN_SUBJECT } from '../lib/constants';
+import { SUBJECT } from '../lib/constants';
 import { formatDate } from '../lib/format';
 
 export function RoadmapPage() {
@@ -26,7 +28,7 @@ export function RoadmapPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={a.title}
-        description={`${a.subject ?? UNKNOWN_SUBJECT} · Lớp ${a.grade} · Tạo ngày ${formatDate(a.createdAt)}`}
+        description={`${a.subject ?? SUBJECT} · Lớp ${a.grade} · Tạo ngày ${formatDate(a.createdAt)}`}
         action={<AssignmentStatusBadge status={a.status} />}
       />
 
@@ -55,13 +57,21 @@ export function RoadmapPage() {
         <Card>
           <h2 className="text-lg font-semibold">Mục tiêu</h2>
           <p className="mt-1 text-slate-700">{roadmap.learningGoal}</p>
+          <ProgressBar
+            done={roadmap.steps.filter((s) => s.status === 'COMPLETED_BY_STUDENT').length}
+            total={roadmap.steps.length}
+          />
           <h2 className="mt-6 text-lg font-semibold">Các bước em sẽ làm</h2>
-          <ol className="mt-3 flex flex-col gap-2">
-            {roadmap.steps.map((s) => (
-              <li key={s.id}>
+          <ol className="mt-3 flex flex-col gap-3">
+            {roadmap.steps.map((s, index) => (
+              <li key={s.id} className="relative">
+                {index < roadmap.steps.length - 1 && (
+                  <span aria-hidden className="absolute -bottom-3 left-[1.6rem] top-12 w-0.5 bg-teal-900/10" />
+                )}
+                <Reveal index={index}>
                 <Link
                   to={`/assignments/${a.id}/steps/${s.id}`}
-                  className="flex items-start gap-3 rounded-lg border border-slate-200 p-3 hover:border-teal-400"
+                  className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md"
                 >
                   <span
                     aria-hidden
@@ -77,6 +87,7 @@ export function RoadmapPage() {
                   </span>
                   <StepStatusBadge status={s.status} />
                 </Link>
+                </Reveal>
               </li>
             ))}
           </ol>
@@ -94,7 +105,7 @@ export function RoadmapPage() {
               </Button>
             }
           >
-            AI sẽ chia bài thành các bước nhỏ để em tự làm — không đưa đáp án.
+            AI sẽ chia bài thành các bước nhỏ để em tự làm — không viết hộ, không đưa đáp án.
           </EmptyState>
         )
       )}

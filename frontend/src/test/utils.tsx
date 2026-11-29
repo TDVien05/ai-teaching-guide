@@ -12,7 +12,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
 
-/** Thay fetch toàn cục bằng router đơn giản theo "METHOD /path". */
+/** Replaces the global fetch with a simple "METHOD /path" router. */
 export function mockFetch(handlers: Record<string, Handler>) {
   const calls: { url: string; init: RequestInit }[] = [];
   const fn = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
