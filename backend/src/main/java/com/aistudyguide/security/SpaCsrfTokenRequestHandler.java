@@ -10,9 +10,9 @@ import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler
 import org.springframework.util.StringUtils;
 
 /**
- * CSRF cho SPA cùng origin: token nằm trong cookie {@code XSRF-TOKEN} (đọc được bởi JS), client gửi lại
- * qua header {@code X-XSRF-TOKEN}. Giữ BREACH protection khi token đến từ form/param.
- * Theo hướng dẫn chính thức của Spring Security cho Single-Page Applications.
+ * CSRF for a same-origin SPA: the token lives in the {@code XSRF-TOKEN} cookie (readable by JS) and the client sends it
+ * back in the {@code X-XSRF-TOKEN} header. Keeps BREACH protection when the token comes from a form or parameter.
+ * Follows the official Spring Security guidance for single-page applications.
  */
 final class SpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
 
@@ -22,7 +22,7 @@ final class SpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> csrfToken) {
         xor.handle(request, response, csrfToken);
-        // Nạp token ngay để cookie XSRF-TOKEN luôn được ghi vào response.
+        // Load the token right away so the XSRF-TOKEN cookie is always written to the response.
         csrfToken.get();
     }
 

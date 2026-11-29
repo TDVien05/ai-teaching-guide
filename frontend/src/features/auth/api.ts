@@ -13,7 +13,7 @@ export interface RegisterInput {
   guardianAcknowledged: boolean;
 }
 
-/** Hồ sơ hiện tại; trả về null khi chưa đăng nhập (401) thay vì lỗi. */
+/** Current profile; returns null instead of an error when signed out (401). */
 export function useMe() {
   return useQuery({
     queryKey: meQueryKey,

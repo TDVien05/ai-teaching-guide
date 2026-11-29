@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert, Button, Card, TextField } from '../components/ui';
+import { AuthShell } from '../components/AuthShell';
 import { useLogin } from '../features/auth/api';
 import { errorMessage } from '../lib/api/client';
 
@@ -18,9 +19,9 @@ export function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
+    <AuthShell>
       <h1 className="mb-2 text-2xl font-bold">Đăng nhập</h1>
-      <p className="mb-6 text-sm text-slate-600">Chào em! Đăng nhập để tiếp tục các bài tập của mình nhé.</p>
+      <p className="mb-6 text-sm text-slate-600">Chào em! Đăng nhập để tiếp tục các bài Ngữ văn của mình nhé.</p>
       <Card>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           <TextField
@@ -52,6 +53,6 @@ export function LoginPage() {
           Tạo tài khoản
         </Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

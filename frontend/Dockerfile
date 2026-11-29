@@ -8,7 +8,7 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-# ---- Runtime stage: Nginx phục vụ SPA + proxy /api ----
+# ---- Runtime stage: Nginx serves the SPA and proxies /api ----
 FROM nginx:alpine
 RUN rm -f /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/conf.d/app.conf

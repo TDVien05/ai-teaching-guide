@@ -12,24 +12,22 @@ import type {
 
 export const assignmentKeys = {
   all: ['assignments'] as const,
-  list: (subject: string | undefined, page: number) => ['assignments', 'list', subject ?? '', page] as const,
+  list: (page: number) => ['assignments', 'list', page] as const,
   detail: (id: string) => ['assignments', 'detail', id] as const,
   extraction: (id: string) => ['assignments', 'extraction', id] as const,
 };
 
 export interface CreateAssignmentInput {
   grade: Grade;
-  subject?: string;
   title?: string;
   inputType: InputType;
   promptText: string;
 }
 
-export function useAssignments(subject: string | undefined, page: number) {
+export function useAssignments(page: number) {
   const params = new URLSearchParams({ page: String(page), size: '20' });
-  if (subject) params.set('subject', subject);
   return useQuery({
-    queryKey: assignmentKeys.list(subject, page),
+    queryKey: assignmentKeys.list(page),
     queryFn: () => api<Page<AssignmentSummary>>(`/assignments?${params}`),
     placeholderData: keepPreviousData,
   });
@@ -42,7 +40,7 @@ export function useAssignment(id: string) {
   });
 }
 
-/** Tự hỏi lại mỗi 2 giây khi còn tệp đang được đọc (xử lý chạy nền ở backend). */
+/** Polls every 2 seconds while files are still being read (processing runs in the backend). */
 export function useExtraction(id: string) {
   return useQuery({
     queryKey: assignmentKeys.extraction(id),
@@ -97,7 +95,7 @@ export function useCreateAssignment(idempotencyKey: string) {
 export function useConfirmPrompt(id: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { promptText: string; subject?: string; grade?: Grade }) =>
+    mutationFn: (input: { promptText: string; grade?: Grade }) =>
       api<AssignmentDetail>(`/assignments/${encodeURIComponent(id)}/prompt`, { method: 'PATCH', body: input }),
     onSuccess: (detail) => {
       qc.invalidateQueries({ queryKey: assignmentKeys.all });

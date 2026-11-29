@@ -1,6 +1,6 @@
 package com.aistudyguide.security;
 
-import com.aistudyguide.common.ErrorResponse;
+import com.aistudyguide.common.exception.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -12,7 +12,7 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.stereotype.Component;
 
-/** Trả lỗi 401/403 dạng JSON tiếng Việt thay vì redirect tới trang login mặc định. */
+/** Returns 401/403 as Vietnamese JSON instead of redirecting to the default login page. */
 @Component
 public class JsonSecurityHandlers {
 

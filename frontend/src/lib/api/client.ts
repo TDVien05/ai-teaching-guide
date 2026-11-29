@@ -1,5 +1,5 @@
-// HTTP client dùng chung. Base URL tương đối /api/v1 (cùng origin qua Nginx), cookie session HttpOnly,
-// CSRF: đọc cookie XSRF-TOKEN và gửi lại qua header X-XSRF-TOKEN cho mọi thao tác ghi.
+// Shared HTTP client. Relative base URL /api/v1 (same origin through Nginx), HttpOnly session cookie.
+// CSRF: read the XSRF-TOKEN cookie and send it back in the X-XSRF-TOKEN header on every write.
 
 export const API_BASE = '/api/v1';
 const CSRF_COOKIE = 'XSRF-TOKEN';
@@ -60,7 +60,7 @@ async function toApiError(res: Response): Promise<ApiError> {
   try {
     if (res.headers.get('content-type')?.includes('application/json')) payload = await res.json();
   } catch {
-    // body không phải JSON (ví dụ trang lỗi của proxy) -> dùng thông điệp mặc định
+    // the body is not JSON (e.g. a proxy error page) -> use the default message
   }
   const code = payload.code ?? `HTTP_${res.status}`;
   const knownMessage = code === 'LLM_NOT_CONFIGURED'
@@ -84,7 +84,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const isWrite = method !== 'GET';
   if (isWrite && !readCookie(CSRF_COOKIE)) await refreshCsrfToken();
 
-  // FormData (upload tệp): để trình duyệt tự đặt Content-Type multipart kèm boundary.
+  // FormData (file upload): let the browser set the multipart Content-Type with its boundary.
   const isForm = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const send = () =>
     fetch(`${API_BASE}${path}`, {
@@ -106,7 +106,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     if (isWrite && res.status === 403) {
       const err = await toApiError(res.clone());
       if (err.code === 'CSRF_INVALID') {
-        // Token hết hạn/đã xoay vòng sau đăng nhập: lấy token mới và thử lại đúng một lần.
+        // Token expired or rotated after login: fetch a new token and retry exactly once.
         await refreshCsrfToken();
         res = await send();
       }

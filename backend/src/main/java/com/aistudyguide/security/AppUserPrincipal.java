@@ -1,6 +1,6 @@
 package com.aistudyguide.security;
 
-import com.aistudyguide.auth.User;
+import com.aistudyguide.entity.auth.User;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.Collection;
@@ -10,7 +10,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-/** Principal lưu trong session. Chỉ giữ id và username, không giữ PII khác. */
+/** Principal stored in the session. Holds only id and username, no other PII. */
 public final class AppUserPrincipal implements UserDetails, Serializable {
 
     @Serial

@@ -1,4 +1,4 @@
-// Hợp đồng dữ liệu với backend (docs/api.md). Giữ đồng bộ với các record DTO ở backend.
+// Data contract with the backend (docs/api.md). Keep in sync with the backend DTO records.
 
 export type Grade = 6 | 7 | 8 | 9;
 

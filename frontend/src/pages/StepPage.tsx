@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { QueryError } from '../components/QueryError';
@@ -14,9 +15,9 @@ import { formatDateTime } from '../lib/format';
 function MessageBubble({ message }: { message: ChatMessage }) {
   const mine = message.sender === 'STUDENT';
   return (
-    <li className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+    <li className={`message-in flex ${mine ? 'justify-end' : 'justify-start'}`}>
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${mine ? 'bg-gradient-to-br from-teal-600 to-emerald-700 text-white' : 'border border-teal-900/10 bg-white text-slate-900'}`}>
-        {/* Luôn render dạng text thuần — không render HTML từ AI hay học sinh. */}
+        {/* Always render as plain text; never render HTML from the AI or the student. */}
         {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
         <p className={`mt-1 text-[11px] ${mine ? 'text-teal-100' : 'text-slate-500'}`}>
           {mine ? 'Em' : 'Trợ giảng'} · {formatDateTime(message.createdAt)}
@@ -84,9 +85,9 @@ export function StepPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <Link to={`/assignments/${id}`} className="text-sm font-semibold text-teal-800 underline">
-        ← Quay lại lộ trình
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <Link to={`/assignments/${id}`} className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-teal-800 hover:underline">
+        <ArrowLeft aria-hidden className="h-4 w-4" /> Quay lại lộ trình
       </Link>
 
       <Card>
@@ -105,7 +106,7 @@ export function StepPage() {
             <dt className="font-semibold text-slate-800">Việc em cần làm</dt>
             <dd className="text-slate-700">{step.studentAction}</dd>
           </div>
-          <div className="rounded-lg bg-teal-50 p-3">
+          <div className="rounded-xl border-l-4 border-teal-600 bg-teal-50 p-4">
             <dt className="font-semibold text-teal-900">Câu hỏi gợi mở</dt>
             <dd className="text-teal-900">{step.guidingQuestion}</dd>
           </div>

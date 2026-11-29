@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Alert, Button, Card, SelectField, TextField } from '../components/ui';
+import { AuthShell } from '../components/AuthShell';
 import { useRegister } from '../features/auth/api';
 import { ApiError, errorMessage } from '../lib/api/client';
 import type { Grade } from '../lib/api/types';
@@ -29,7 +30,7 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md">
+    <AuthShell>
       <h1 className="mb-2 text-2xl font-bold">Tạo tài khoản</h1>
       <p className="mb-6 text-sm text-slate-600">
         Em chỉ cần một bút danh, không cần tên thật, số điện thoại hay tên trường.
@@ -126,6 +127,6 @@ export function RegisterPage() {
           Đăng nhập
         </Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

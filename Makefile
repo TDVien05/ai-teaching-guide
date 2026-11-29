@@ -1,4 +1,4 @@
-# Tiện ích tuỳ chọn — mọi lệnh đều có thể chạy trực tiếp bằng docker compose.
+# Optional helpers; every command can also be run directly with docker compose.
 .PHONY: up down logs ps smoke reset test-backend test-frontend
 
 up:
@@ -16,7 +16,7 @@ ps:
 smoke:
 	sh infra/scripts/smoke.sh
 
-# CẢNH BÁO: xoá toàn bộ database và file upload local.
+# WARNING: deletes the whole local database and all uploaded files.
 reset:
 	docker compose down -v
 

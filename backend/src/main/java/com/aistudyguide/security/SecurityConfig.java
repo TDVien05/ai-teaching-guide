@@ -23,9 +23,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 
-/**
- * Session cookie HttpOnly + CSRF bắt buộc cho mọi thao tác ghi (PROJECT.md §13, §18.3). Không dùng JWT.
- */
+/** HttpOnly session cookie + mandatory CSRF for every write (PROJECT.md §13, §18.3). No JWT. */
 @Configuration
 public class SecurityConfig {
 
