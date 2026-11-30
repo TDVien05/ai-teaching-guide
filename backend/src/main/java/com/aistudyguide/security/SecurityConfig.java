@@ -47,7 +47,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/system/status", "/api/v1/auth/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .anyRequest().authenticated())
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // Every role manages its own account; everything else is the student workspace.
+                        .requestMatchers("/api/v1/me").authenticated()
+                        .anyRequest().hasRole("STUDENT"))
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(handlers.entryPoint())
                         .accessDeniedHandler(handlers.accessDeniedHandler()))

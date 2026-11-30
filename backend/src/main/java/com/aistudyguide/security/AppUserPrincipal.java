@@ -15,23 +15,24 @@ public final class AppUserPrincipal implements UserDetails, Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
-    private static final List<GrantedAuthority> STUDENT = List.of(new SimpleGrantedAuthority("ROLE_STUDENT"));
 
     private final UUID id;
     private final String username;
     private final transient String passwordHash;
     private final boolean enabled;
+    private final User.Role role;
 
-    public AppUserPrincipal(UUID id, String username, String passwordHash, boolean enabled) {
+    public AppUserPrincipal(UUID id, String username, String passwordHash, boolean enabled, User.Role role) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
         this.enabled = enabled;
+        this.role = role;
     }
 
     public static AppUserPrincipal from(User user) {
         return new AppUserPrincipal(user.getId(), user.getUsername(), user.getPasswordHash(),
-                user.getStatus() == User.Status.ACTIVE && user.getPasswordHash() != null);
+                user.getStatus() == User.Status.ACTIVE && user.getPasswordHash() != null, user.getRole());
     }
 
     public UUID getId() {
@@ -40,7 +41,7 @@ public final class AppUserPrincipal implements UserDetails, Serializable {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return STUDENT;
+        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
     }
 
     @Override

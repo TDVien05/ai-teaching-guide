@@ -24,6 +24,36 @@ export function mockFetch(handlers: Record<string, Handler>) {
     return handler(url, init);
   });
   vi.stubGlobal('fetch', fn);
+  // File uploads use XMLHttpRequest (for progress); answer them from the same handlers.
+  vi.stubGlobal('XMLHttpRequest', class {
+    status = 0;
+    responseText = '';
+    upload: { onprogress: ((event: ProgressEvent) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    private method = 'GET';
+    private url = '';
+    private contentType: string | null = null;
+    private headers: Record<string, string> = {};
+    open(method: string, url: string) {
+      this.method = method;
+      this.url = url;
+    }
+    setRequestHeader(name: string, value: string) {
+      this.headers[name] = value;
+    }
+    getResponseHeader() {
+      return this.contentType;
+    }
+    send(body: FormData) {
+      void fn(this.url, { method: this.method, body, headers: this.headers }).then(async (response) => {
+        this.status = response.status;
+        this.contentType = response.headers.get('content-type');
+        this.responseText = await response.text();
+        this.onload?.();
+      }, () => this.onerror?.());
+    }
+  });
   return { fn, calls };
 }
 

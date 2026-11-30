@@ -10,6 +10,8 @@ export const MAX_PROMPT_CHARS = 8000;
 /** Keep in sync with UPLOAD_MAX_FILE_MB / UPLOAD_MAX_FILES_PER_ASSIGNMENT (the backend is still the main check). */
 export const MAX_FILE_MB = 10;
 export const MAX_FILES = 5;
+/** Keep in sync with LIBRARY_MAX_FILE_MB (admin documents). */
+export const LIBRARY_MAX_FILE_MB = 50;
 export const ACCEPTED_FILE_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
 
 export const STEP_STATUS_LABEL: Record<StepStatus, string> = {

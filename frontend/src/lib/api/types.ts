@@ -2,12 +2,45 @@
 
 export type Grade = 6 | 7 | 8 | 9;
 
+export type Role = 'STUDENT' | 'ADMIN';
+
 export interface User {
   id: string;
   username: string;
   displayName: string;
-  grade: Grade;
+  role: Role;
+  /** Null for admins. */
+  grade: Grade | null;
   hasEmail: boolean;
+  createdAt: string;
+}
+
+export type UploadStep =
+  | 'RECEIVE' | 'CHECK_TYPE' | 'SAFETY_SCAN' | 'CHECK_PDF' | 'STORE'
+  | 'TRANSCRIBE' | 'EXTRACT' | 'BUILD_GRAPH';
+
+export interface LibraryDocument {
+  id: string;
+  title: string;
+  grade: Grade;
+  /** Null until processing succeeds, like the page count. */
+  mediaType: string | null;
+  sizeBytes: number;
+  pageCount: number | null;
+  /** STORED: the file is saved but not in the knowledge graph. READY: it is in the graph. */
+  status: 'PROCESSING' | 'STORED' | 'READY' | 'FAILED';
+  /** Every processing task in order; its length is the total. */
+  steps: UploadStep[];
+  stepsDone: number;
+  /** The running or failed task; null when ready. */
+  currentStep: UploadStep | null;
+  /** Pages the AI has read for the graph. */
+  pagesRead: number;
+  /** The knowledge graph can be started or retried. */
+  canBuildGraph: boolean;
+  graph: { lessons: number; texts: number; exercises: number; dropped: number } | null;
+  errorCode: string | null;
+  errorMessage: string | null;
   createdAt: string;
 }
 

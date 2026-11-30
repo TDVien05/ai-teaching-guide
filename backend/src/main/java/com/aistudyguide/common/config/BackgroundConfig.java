@@ -38,6 +38,30 @@ public class BackgroundConfig {
         return executor;
     }
 
+    /** Admin documents. Each waiting job holds its file (up to 50 MB) in memory, so the queue is small. */
+    @Bean(name = "libraryExecutor", destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor libraryExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(3);
+        executor.setThreadNamePrefix("library-");
+        executor.initialize();
+        return executor;
+    }
+
+    /** Knowledge graph jobs run one at a time and can take many minutes. They only hold document ids while waiting. */
+    @Bean(name = "knowledgeExecutor", destroyMethod = "shutdown")
+    public ThreadPoolTaskExecutor knowledgeExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(100);
+        executor.setThreadNamePrefix("knowledge-");
+        executor.initialize();
+        return executor;
+    }
+
     @Bean(name = "embeddingExecutor", destroyMethod = "shutdown")
     public ThreadPoolTaskExecutor embeddingExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

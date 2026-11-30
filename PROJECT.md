@@ -29,6 +29,10 @@ Students often do not know where to start, so they copy ready-made answers witho
 - Large-scale textbook RAG, fine-tuning, automatic multi-model selection, payments, native mobile apps.
 - Advanced teacher/parent dashboards (to be considered after the MVP).
 
+**Change approved 2026-11-30:** an admin role with its own workspace is in scope. In this step an admin can only upload, list and delete PDF documents, which are stored privately and are not processed, sent to the AI or shown to students. A lecturer workspace is planned for later and needs its own specification. Using these documents for retrieval or tutoring still needs a separate decision; large-scale textbook RAG remains out of scope.
+
+**Change approved 2026-11-30 (replaces "not processed, sent to the AI" above):** every uploaded admin document is also built into a knowledge graph in **Neo4j**, which is added to the stack. The configured `OPENROUTER_MODEL` reads each page image and extracts lessons, texts and exercises; only items verified against the page text are stored, and answer guides are excluded. The graph is for admins only: the application does not yet read it for students or tutoring. Each page is a paid call, limited per document by `KNOWLEDGE_MAX_PAGES`; these calls are recorded as `KNOWLEDGE` and do not use the student quota. Admins must only upload material they may process this way.
+
 ## 2. Users and UX principles
 
 **Primary users:** students in grades 6–9 with different levels of understanding. **Indirect users:** parents/teachers may guide usage, but the MVP has no dedicated lesson management role for them.
@@ -173,6 +177,7 @@ Spring Boot REST API
 | DB | PostgreSQL 17, Flyway SQL migrations | `ddl-auto=validate`; do not use `create` / `update` |
 | Auth | Spring Security, HttpOnly cookie session | The backend sets cookies and protects against CSRF; avoid localStorage tokens |
 | Attachments | Private file system at `/app/uploads`, bound to a named Docker volume | Do not add MinIO/S3 for the **Compose MVP**; keep a StorageService interface for later replacement |
+| Knowledge graph | Neo4j Community (`neo4j:2026.10.2-community`), official Java driver | Approved 2026-11-30, admin documents only; the app must start and work without it |
 | PDF | Apache PDFBox: extract the text layer + render scanned pages if needed | Extract image text with a vision-capable OpenRouter model; do not promise OCR when the model does not support it |
 | Tests | JUnit 5, MockMvc, Testcontainers, Vitest, Playwright | Unit + integration; smoke via Docker Compose |
 | Reverse proxy | Nginx in the frontend container | One public port, `http://localhost:8080`; `/api/` proxies to `backend:8080` |
@@ -479,7 +484,7 @@ ai-study-guide/
 
 ### 17.1. Docker Compose topology
 
-Three services, one default network and two named volumes:
+Since 2026-11-30 there is also a `neo4j` service (named volume `neo4j_data`, ports bound to `127.0.0.1` only; the backend does not wait for it and readiness does not depend on it). The original three services, one default network and two named volumes:
 
 | Service | Build / Image | Internal port | Exposed | Dependencies |
 |---|---|---|---|---|

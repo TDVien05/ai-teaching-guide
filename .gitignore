@@ -26,3 +26,6 @@ frontend/playwright-report/
 Thumbs.db
 
 .vercel
+
+# Textbook source files (copyrighted; never commit)
+/*.pdf

@@ -17,11 +17,32 @@ import org.springframework.stereotype.Component;
 @Component
 public class OpenRouterChatClient {
 
-    public record ChatCall(LlmUsage.Task task, UUID userId, UUID assignmentId, List<Map<String, Object>> messages,
-                           int maxTokens) {
+    /**
+     * @param timeout           null uses the configured request timeout
+     * @param disableReasoning  asks the model not to spend output tokens on reasoning
+     * @param requireComplete   treats a reply cut off at the token limit as a bad response
+     * @param countsTowardQuota whether the daily per-student quota is checked
+     */
+    public record Options(Duration timeout, boolean disableReasoning, boolean requireComplete,
+                          boolean countsTowardQuota) {
+        public static final Options DEFAULT = new Options(null, false, false, true);
+
+        /** Admin document processing: long replies, no student quota (it is limited by pages per document). */
+        public static Options longDocumentTask(Duration timeout) {
+            return new Options(timeout, true, true, false);
+        }
     }
 
-    public record ChatResult(String content, Integer inputTokens, Integer outputTokens, long latencyMs) {
+    public record ChatCall(LlmUsage.Task task, UUID userId, UUID assignmentId, List<Map<String, Object>> messages,
+                           int maxTokens, Options options) {
+        public ChatCall(LlmUsage.Task task, UUID userId, UUID assignmentId, List<Map<String, Object>> messages,
+                        int maxTokens) {
+            this(task, userId, assignmentId, messages, maxTokens, Options.DEFAULT);
+        }
+    }
+
+    public record ChatResult(String content, Integer inputTokens, Integer outputTokens, long latencyMs,
+                             BigDecimal cost) {
     }
 
     private final LlmProperties properties;
@@ -46,7 +67,9 @@ public class OpenRouterChatClient {
         if (!properties.isConfigured()) {
             throw new LlmException(LlmException.Kind.NOT_CONFIGURED, null);
         }
-        usage.checkGenerationQuota(call.userId());
+        if (call.options().countsTowardQuota()) {
+            usage.checkGenerationQuota(call.userId());
+        }
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", properties.model());
@@ -55,24 +78,30 @@ public class OpenRouterChatClient {
         body.put("temperature", 0.1);
         body.put("provider", Map.of("data_collection", properties.providerDataCollection()));
         body.put("usage", Map.of("include", true));
+        if (call.options().disableReasoning()) {
+            body.put("reasoning", Map.of("enabled", false));
+        }
 
         long started = System.nanoTime();
         try {
             JsonNode json = http.postJson(properties.baseUrl(), properties.apiKey(), "/chat/completions", body,
-                    Duration.ofSeconds(properties.requestTimeoutSeconds()));
+                    call.options().timeout() != null ? call.options().timeout()
+                            : Duration.ofSeconds(properties.requestTimeoutSeconds()));
             long latency = (System.nanoTime() - started) / 1_000_000;
             JsonNode content = json.path("choices").path(0).path("message").path("content");
             JsonNode u = json.path("usage");
             Integer in = u.hasNonNull("prompt_tokens") ? u.get("prompt_tokens").asInt() : null;
             Integer out = u.hasNonNull("completion_tokens") ? u.get("completion_tokens").asInt() : null;
             BigDecimal cost = u.hasNonNull("cost") ? u.get("cost").decimalValue() : null;
-            if (!content.isTextual() || content.asText().isBlank()) {
+            boolean truncated = call.options().requireComplete()
+                    && "length".equals(json.path("choices").path(0).path("finish_reason").asText());
+            if (truncated || !content.isTextual() || content.asText().isBlank()) {
                 usage.record(call.userId(), call.assignmentId(), call.task(), properties.model(), "BAD_RESPONSE",
                         in, out, latency, cost);
-                throw new LlmException(LlmException.Kind.BAD_RESPONSE, "empty content");
+                throw new LlmException(LlmException.Kind.BAD_RESPONSE, truncated ? "truncated" : "empty content");
             }
             usage.record(call.userId(), call.assignmentId(), call.task(), properties.model(), "OK", in, out, latency, cost);
-            return new ChatResult(content.asText(), in, out, latency);
+            return new ChatResult(content.asText(), in, out, latency, cost);
         } catch (LlmException e) {
             if (e.getKind() != LlmException.Kind.BAD_RESPONSE) {
                 usage.record(call.userId(), call.assignmentId(), call.task(), properties.model(), e.getKind().name(),

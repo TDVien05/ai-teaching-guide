@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { jsonResponse, mockFetch, renderRoute } from '../test/utils';
 
-const user = { id: 'u1', username: 'meocon', displayName: 'Mèo Con', grade: 7, hasEmail: false, createdAt: '2026-10-01T00:00:00Z' };
+const user = { id: 'u1', username: 'meocon', displayName: 'Mèo Con', role: 'STUDENT', grade: 7, hasEmail: false, createdAt: '2026-10-01T00:00:00Z' };
 const unauthenticated = () => jsonResponse({ code: 'UNAUTHENTICATED', message: 'Em cần đăng nhập để tiếp tục.' }, 401);
 
 describe('routing & pages', () => {

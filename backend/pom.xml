@@ -58,6 +58,11 @@
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- Knowledge graph of admin documents. Version managed by Spring Boot; Spring Data Neo4j is not used. -->
+        <dependency>
+            <groupId>org.neo4j.driver</groupId>
+            <artifactId>neo4j-java-driver</artifactId>
+        </dependency>
         <!-- PDF text-layer extraction (Phase 2: attachment pipeline) -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>

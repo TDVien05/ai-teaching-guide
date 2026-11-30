@@ -2,6 +2,7 @@ package com.aistudyguide.services.attachment;
 
 import com.aistudyguide.entity.attachment.Attachment;
 import com.aistudyguide.repo.attachment.AttachmentRepository;
+import com.aistudyguide.repo.library.LibraryDocumentRepository;
 import com.aistudyguide.services.retrieval.EmbeddingService;
 import com.aistudyguide.services.storage.StorageCleanup;
 import com.aistudyguide.services.storage.StorageService;
@@ -38,19 +39,21 @@ public class AttachmentMaintenance {
     private final AttachmentRepository attachments;
     private final AttachmentProcessor processor;
     private final EmbeddingService embeddings;
+    private final LibraryDocumentRepository libraryDocuments;
     private final StorageService storage;
     private final StorageCleanup cleanup;
     private final TransactionTemplate tx;
 
     public AttachmentMaintenance(AttachmentRepository attachments, AttachmentProcessor processor,
                                  EmbeddingService embeddings, StorageService storage, StorageCleanup cleanup,
-                                 TransactionTemplate tx) {
+                                 TransactionTemplate tx, LibraryDocumentRepository libraryDocuments) {
         this.attachments = attachments;
         this.processor = processor;
         this.embeddings = embeddings;
         this.storage = storage;
         this.cleanup = cleanup;
         this.tx = tx;
+        this.libraryDocuments = libraryDocuments;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -86,7 +89,9 @@ public class AttachmentMaintenance {
             List<String> keys = storage.listKeys(now.minus(ORPHAN_GRACE));
             for (int i = 0; i < keys.size(); i += 500) {
                 List<String> batch = keys.subList(i, Math.min(keys.size(), i + 500));
+                // List every table that references stored files here, or its files are deleted as orphans.
                 Set<String> known = new HashSet<>(attachments.findExistingKeys(batch));
+                known.addAll(libraryDocuments.findExistingKeys(batch));
                 List<String> orphanKeys = batch.stream().filter(k -> !known.contains(k)).toList();
                 cleanup.deleteNow(orphanKeys);
                 orphans += orphanKeys.size();

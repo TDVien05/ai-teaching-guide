@@ -121,6 +121,40 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return (await res.json()) as T;
 }
 
+function sendForm(path: string, form: FormData, onProgress: (percent: number) => void): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE}${path}`);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader(CSRF_HEADER, readCookie(CSRF_COOKIE) ?? '');
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) onProgress(Math.round((event.loaded / event.total) * 100));
+    };
+    xhr.onload = () => {
+      // Rebuild a Response so errors are read the same way as for fetch.
+      const contentType = xhr.getResponseHeader('content-type');
+      resolve(new Response(xhr.status === 204 ? null : xhr.responseText, {
+        status: xhr.status,
+        headers: contentType ? { 'content-type': contentType } : {},
+      }));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'NETWORK_ERROR', 'Không kết nối được máy chủ. Em kiểm tra mạng rồi thử lại nhé.'));
+    xhr.send(form);
+  });
+}
+
+/** POST a file and report the share of it that has been sent. */
+export async function apiUpload<T>(path: string, form: FormData, onProgress: (percent: number) => void): Promise<T> {
+  if (!readCookie(CSRF_COOKIE)) await refreshCsrfToken();
+  let res = await sendForm(path, form, onProgress);
+  if (res.status === 403 && (await toApiError(res.clone())).code === 'CSRF_INVALID') {
+    await refreshCsrfToken();
+    res = await sendForm(path, form, onProgress);
+  }
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json()) as T;
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return 'Đã có lỗi xảy ra. Em thử lại sau nhé.';

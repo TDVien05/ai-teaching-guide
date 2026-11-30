@@ -54,7 +54,7 @@ com/aistudyguide/
     └── lib/                  # pure utilities (text normalization/folding)
 ```
 
-Features: `analytics`, `assignment`, `attachment`, `auth`, `health`, `job`, `llm`, `progress`, `retrieval`, `roadmap`, `storage`, `tutoring`. A layer only has folders for the features it needs. The folder names are `services` (plural) and `repo`.
+Features: `analytics`, `assignment`, `attachment`, `auth`, `health`, `job`, `knowledge`, `library`, `llm`, `progress`, `retrieval`, `roadmap`, `storage`, `tutoring`. A layer only has folders for the features it needs. The folder names are `services` (plural) and `repo`.
 
 ### Where new code goes
 
@@ -84,8 +84,10 @@ Features: `analytics`, `assignment`, `attachment`, `auth`, `health`, `job`, `llm
 
 ## Mandatory rules
 
-- **Do not change the stack** (PROJECT.md §7, §17): Spring MVC (no WebFlux), session cookie + CSRF (no JWT/localStorage), file system volume (no MinIO/S3), no Redis/Kafka. Exactly **two** models from ENV, no fallback: `OPENROUTER_MODEL` (chat + vision) and `EMBEDDING_MODEL` (vectors only, approved 2026-10-19). The DB is `pgvector/pgvector:*-pg17`.
-- **File ingest:** every file must go through `AttachmentService.upload` (magic bytes → scanner → PDF/image checks → storage). Do not add an endpoint that returns original files. Do not store original file names. Vision may only transcribe/describe, never solve; unreadable pages are left empty with a warning, never invented.
+- **Do not change the stack** (PROJECT.md §7, §17): Spring MVC (no WebFlux), session cookie + CSRF (no JWT/localStorage), file system volume (no MinIO/S3), no Redis/Kafka. Exactly **two** models from ENV, no fallback: `OPENROUTER_MODEL` (chat + vision) and `EMBEDDING_MODEL` (vectors only, approved 2026-10-19). The DB is `pgvector/pgvector:*-pg17`. Neo4j (approved 2026-11-30) holds only the knowledge graph of admin documents.
+- **Knowledge graph:** access Neo4j only through `KnowledgeGraphStore`; the app must start and stay healthy without it. Model output reaches the graph only through `ExerciseSections` (answer guides excluded, fails closed) and `ExtractionValidator` (every stored string verified against page text or a fixed list); never add an unverified free-text field. Never log page text, titles or quotes. Nothing from the graph or `library_pages` may reach students without a spec change.
+- **File ingest:** every file must go through `FileIntake` (magic bytes → scanner → PDF/image checks → storage). Any new table that stores a storage key must be added to the orphan sweep in `AttachmentMaintenance`, or its files get deleted. Do not add an endpoint that returns original files. Do not store original file names. Vision may only transcribe/describe, never solve; unreadable pages are left empty with a warning, never invented.
+- **Roles:** `/api/v1/admin/**` is `ADMIN` only; other signed-in endpoints are `STUDENT` only, except `/me` and logout (`SecurityConfig`). Admin accounts come only from `AdminSeeder`. The admin library is shared by all admins and is not scoped by user. A new role needs a migration, a `SecurityConfig` rule and an entry in `frontend/src/app/roles.ts`.
 - **Retrieval:** read `content_chunks` only through `ContentChunkStore`/`SearchService`, always filtering by `user_id`. Embedding always runs in the background and never blocks ingest; without embeddings, fall back to keyword search.
 - **Never return fake AI roadmaps/replies** in the running application. Mocks only in automated tests. When configuration is missing, use `LlmAvailability.unavailable()`.
 - **No answers:** every LLM output must pass the schema validator + leakage check before being saved or shown. Do not log raw prompts/completions.
