@@ -20,6 +20,8 @@ public class User {
 
     public enum Status { ACTIVE, DISABLED }
 
+    public enum Role { STUDENT, ADMIN }
+
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -36,8 +38,13 @@ public class User {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    @Column(nullable = false)
+    /** Required for students, empty for admins. */
+    @Column
     private Integer grade;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Role role = Role.STUDENT;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -62,7 +69,18 @@ public class User {
         this.grade = grade;
     }
 
+    /** Admin accounts are only created by the server (see AdminSeeder), never through registration. */
+    public static User admin(String username, String displayName, String passwordHash) {
+        User user = new User();
+        user.username = username;
+        user.displayName = displayName;
+        user.passwordHash = passwordHash;
+        user.role = Role.ADMIN;
+        return user;
+    }
+
     public UUID getId() { return id; }
+    public Role getRole() { return role; }
     public String getUsername() { return username; }
     public String getDisplayName() { return displayName; }
     public String getEmail() { return email; }

@@ -11,7 +11,7 @@ public interface LlmUsageRepository extends JpaRepository<LlmUsage, UUID> {
 
     @Query("""
             select count(u) from LlmUsage u
-            where u.userId = :userId and u.createdAt >= :since and u.task <> 'EMBEDDING'
+            where u.userId = :userId and u.createdAt >= :since and u.task not in ('EMBEDDING', 'KNOWLEDGE')
               and u.outcome not in ('QUOTA_EXCEEDED', 'NOT_CONFIGURED')""")
     long countGenerationSince(UUID userId, Instant since);
 

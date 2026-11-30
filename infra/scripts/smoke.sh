@@ -146,7 +146,10 @@ else
   pass "Bỏ qua upload ảnh (đã cấu hình AI, tránh tốn phí khi smoke test)"
 fi
 
-# 9. Log out
+# 9. The admin workspace is closed to students
+expect 403 "Học sinh không vào được kho tài liệu admin" GET /api/v1/admin/documents
+
+# 10. Log out
 expect 204 "Đăng xuất" POST /api/v1/auth/logout
 expect 401 "Session bị huỷ sau đăng xuất" GET /api/v1/me
 

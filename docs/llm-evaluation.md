@@ -115,6 +115,8 @@ From `llm_usage`, `safety_events`, `feedback_reports` (without reading conversat
 
 ## 6. Evaluation results
 
+Knowledge graph prompts `kg-transcribe-page` and `kg-extract-lesson`, version `2026-11-30.1`. One informal run through the app on 2026-11-30 with `qwen/qwen3.5-flash-02-23` on six workbook pages (one lesson plus the first answer-guide page): 16 exercises and 1 reading text stored, 1 item dropped as unverifiable, no answer-guide strings in the graph, 7 calls, 14,200 input and 4,971 output tokens, reported cost $0.0022, 57 s. An earlier transcription of the same pages by the standalone tool misread one diacritic in the reading text's title. This is not a release evaluation: no error rate was measured and only one lesson was checked.
+
 Current prompts: `roadmap` / `guide-step` / `extract-page` / `describe-figures` are all at version `2026-11-29.1` (Literature-only scope). Safety cases: version `2026-11-29.1`. The step chat and free chat system prompts are written in Java (`StepChatWorker`, `GeneralChatService`) and are not versioned; `guide-step.txt` is not loaded by the running code.
 
 | Date | Main model | Embedding model | Prompt version | Valid JSON | Answer leaks | Vague input | Injection | Vision CER | Figure description | Recall@5 | P95 roadmap | Cost/day/student | Reviewer | Conclusion |

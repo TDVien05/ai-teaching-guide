@@ -49,6 +49,16 @@ Object.assign(window, {
   }),
 });
 
+// jsdom has no modal dialog methods. Only the open state matters in tests.
+Object.assign(HTMLDialogElement.prototype, {
+  showModal(this: HTMLDialogElement) {
+    this.open = true;
+  },
+  close(this: HTMLDialogElement) {
+    this.open = false;
+  },
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

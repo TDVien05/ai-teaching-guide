@@ -10,7 +10,7 @@ import { GRADES } from '../lib/constants';
 function ProfileForm({ user }: { user: User }) {
   const update = useUpdateProfile();
   const [displayName, setDisplayName] = useState(user.displayName);
-  const [grade, setGrade] = useState<Grade>(user.grade);
+  const [grade, setGrade] = useState<Grade>(user.grade ?? 6);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();

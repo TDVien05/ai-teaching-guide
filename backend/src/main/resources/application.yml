@@ -31,12 +31,16 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  autoconfigure:
+    # The Neo4j driver is created lazily by KnowledgeGraphStore, so the app starts and stays healthy without it.
+    exclude: org.springframework.boot.autoconfigure.neo4j.Neo4jAutoConfiguration
   flyway:
     enabled: true
   servlet:
     multipart:
-      max-file-size: ${UPLOAD_MAX_FILE_MB:10}MB
-      max-request-size: 11MB
+      # Sized for the largest upload (admin documents). Each endpoint enforces its own lower limit.
+      max-file-size: 50MB
+      max-request-size: 51MB
   jackson:
     default-property-inclusion: always
     time-zone: UTC
@@ -65,6 +69,20 @@ app:
     # Days to keep original files; extracted content and its index still follow the assignment's lifecycle
     retention-days: ${UPLOAD_RETENTION_DAYS:7}
     max-files-per-assignment: ${UPLOAD_MAX_FILES_PER_ASSIGNMENT:5}
+  library:
+    max-file-mb: ${LIBRARY_MAX_FILE_MB:50}
+    max-pdf-pages: ${LIBRARY_MAX_PDF_PAGES:300}
+  knowledge:
+    # Empty URI or password -> documents are stored but no graph is built.
+    neo4j-uri: ${NEO4J_URI:}
+    neo4j-username: ${NEO4J_USERNAME:neo4j}
+    neo4j-password: ${NEO4J_PASSWORD:}
+    # Each page sent to the AI is a paid call.
+    max-pages: ${KNOWLEDGE_MAX_PAGES:150}
+  admin-seed:
+    # Both empty -> no admin account is created. Never commit real values.
+    username: ${ADMIN_SEED_USERNAME:}
+    password: ${ADMIN_SEED_PASSWORD:}
   llm:
     # Empty is valid: the application still starts and AI endpoints return 503 LLM_NOT_CONFIGURED.
     api-key: ${OPENROUTER_API_KEY:}

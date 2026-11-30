@@ -1,4 +1,6 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
+import { AdminDocumentsPage } from '../pages/AdminDocumentsPage';
+import { AdminLayout } from './AdminLayout';
 import { ConfirmPromptPage } from '../pages/ConfirmPromptPage';
 import { AssignmentsPage } from '../pages/AssignmentsPage';
 import { CreateAssignmentPage } from '../pages/CreateAssignmentPage';
@@ -16,6 +18,19 @@ import { RedirectIfAuthenticated, RequireAuth } from './RequireAuth';
 
 export const routes = [
   {
+    path: '/admin',
+    element: <RequireAuth role="ADMIN" />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <Navigate to="/admin/documents" replace /> },
+          { path: 'documents', element: <AdminDocumentsPage /> },
+        ],
+      },
+    ],
+  },
+  {
     element: <Layout />,
     children: [
       {
@@ -27,7 +42,7 @@ export const routes = [
       },
       { path: '/privacy', element: <PrivacyPage /> },
       {
-        element: <RequireAuth />,
+        element: <RequireAuth role="STUDENT" />,
         children: [
           { path: '/', element: <DashboardPage /> },
           { path: '/assignments', element: <AssignmentsPage /> },

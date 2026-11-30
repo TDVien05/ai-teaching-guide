@@ -35,6 +35,24 @@ public final class FakeOpenRouter implements AutoCloseable {
     private final ObjectMapper json = new ObjectMapper();
     private final List<Recorded> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean visionSupported = true;
+    /** Page transcriptions returned in call order, and the extraction reply, for knowledge graph tests. */
+    private final java.util.Deque<String> bookPages = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    private volatile String extraction = "{}";
+    private volatile int failBookPageAfter = -1;
+    private volatile int failStatus = 402;
+
+    public void book(List<String> pages, String extractionReply) {
+        bookPages.clear();
+        bookPages.addAll(pages);
+        extraction = extractionReply;
+        failBookPageAfter = -1;
+    }
+
+    /** The page request after the next {@code successful} ones fails once with this HTTP status. */
+    public void failBookPageAfter(int successful, int status) {
+        failBookPageAfter = successful;
+        failStatus = status;
+    }
 
     public FakeOpenRouter() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -68,6 +86,20 @@ public final class FakeOpenRouter implements AutoCloseable {
         JsonNode body = json.readTree(ex.getRequestBody());
         record(ex, body);
         String system = body.path("messages").path(0).path("content").asText();
+        if (system.startsWith("CHÉP LẠI TRANG SÁCH BÀI TẬP")) {
+            if (failBookPageAfter == 0) {
+                failBookPageAfter = -1;
+                write(ex, failStatus, Map.of("error", Map.of("message", "test failure")));
+                return;
+            }
+            failBookPageAfter--;
+            reply(ex, bookPages.removeFirst());
+            return;
+        }
+        if (system.startsWith("LẬP ĐỒ THỊ TRI THỨC")) {
+            reply(ex, extraction);
+            return;
+        }
         Map<String, Object> content = system.contains("MÔ TẢ HÌNH")
                 ? Map.of("readable", true, "text", "", "figures", List.of(FIGURE), "warnings", List.of())
                 : Map.of("readable", true, "text", TRANSCRIBED, "figures", List.of(), "warnings", List.of());
@@ -75,6 +107,13 @@ public final class FakeOpenRouter implements AutoCloseable {
                 "choices", List.of(Map.of("message", Map.of("role", "assistant",
                         "content", "```json\n" + json.writeValueAsString(content) + "\n```"))),
                 "usage", Map.of("prompt_tokens", 900, "completion_tokens", 120, "cost", 0.00042)));
+    }
+
+    private void reply(HttpExchange ex, String content) throws IOException {
+        write(ex, 200, Map.of(
+                "choices", List.of(Map.of("message", Map.of("role", "assistant", "content", content),
+                        "finish_reason", "stop")),
+                "usage", Map.of("prompt_tokens", 900, "completion_tokens", 120, "cost", 0.0002)));
     }
 
     private void embeddings(HttpExchange ex) throws IOException {

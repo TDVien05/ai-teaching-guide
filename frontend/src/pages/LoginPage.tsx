@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert, Button, Card, TextField } from '../components/ui';
+import { ROLE_HOME } from '../app/roles';
 import { AuthShell } from '../components/AuthShell';
 import { useLogin } from '../features/auth/api';
 import { errorMessage } from '../lib/api/client';
@@ -11,11 +12,14 @@ export function LoginPage() {
   const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const from = (location.state as { from?: string } | null)?.from;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    login.mutate({ username, password }, { onSuccess: () => navigate(from, { replace: true }) });
+    login.mutate({ username, password }, {
+      // '/' is the student home, so it counts as "no particular page" and each role goes to its own workspace.
+      onSuccess: (user) => navigate(from && from !== '/' ? from : ROLE_HOME[user.role], { replace: true }),
+    });
   }
 
   return (

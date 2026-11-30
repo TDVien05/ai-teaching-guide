@@ -96,7 +96,8 @@ export function Layout() {
   usePageEnter(contentRef, location.pathname);
 
   useEffect(() => {
-    if (!user?.id || typeof EventSource === 'undefined') return;
+    // Job events are a student endpoint. An admin passes through this layout for a moment right after logging in.
+    if (user?.role !== 'STUDENT' || typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/v1/jobs/events', { withCredentials: true });
     const onJob = (event: MessageEvent<string>) => {
       try {
@@ -111,7 +112,7 @@ export function Layout() {
     };
     source.addEventListener('job', onJob as EventListener);
     return () => { source.removeEventListener('job', onJob as EventListener); source.close(); };
-  }, [user?.id]);
+  }, [user?.id, user?.role]);
 
   const footer = (
     <footer className="shrink-0 border-t border-teal-900/10 bg-white/80">

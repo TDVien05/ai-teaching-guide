@@ -1,0 +1,4 @@
+neo4j==6.4.1
+pillow==13.0.0
+pypdfium2==5.15.2
+pytz==2026.6

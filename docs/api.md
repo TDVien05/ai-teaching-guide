@@ -15,6 +15,7 @@ Messages shown to students (`message`, `warnings`, `note` and similar values) ar
 - A successful `POST /auth/login` or `POST /auth/register` sets the `SG_SESSION` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when `SESSION_COOKIE_SECURE=true`). The session ID is rotated at every login to prevent session fixation.
 - Sessions last 12 hours and are kept in backend memory, so restarting the backend requires logging in again.
 - Every endpoint except `GET /system/status`, `GET /auth/csrf`, `POST /auth/register` and `POST /auth/login` requires authentication.
+- Roles are `STUDENT` and `ADMIN`. `/admin/**` requires `ADMIN`. `/me` and logout work for both. All other authenticated endpoints, including `/me/statistics`, require `STUDENT`. The wrong role gets `403 FORBIDDEN`.
 
 ### CSRF: required for every write
 
@@ -111,7 +112,7 @@ Container health: `GET /actuator/health/readiness` (Docker network only; Nginx r
 `User`:
 
 ```json
-{ "id": "uuid", "username": "meo_con", "displayName": "Mèo Con", "grade": 7, "hasEmail": false, "createdAt": "2026-10-19T04:00:00Z" }
+{ "id": "uuid", "username": "meo_con", "displayName": "Mèo Con", "role": "STUDENT", "grade": 7, "hasEmail": false, "createdAt": "2026-10-19T04:00:00Z" }
 ```
 
 `GET /me/statistics`:
@@ -266,6 +267,31 @@ The client polls every 2 seconds while `processing = true`. `text` is a suggesti
 The `PATCH /steps/{stepId}/progress` response always has `"selfReported": true`: completion is marked by the student and does **not** mean the AI verified the solution.
 
 Feedback `category`: `ANSWER_LEAK`, `WRONG_CONTENT`, `SAFETY`, `BUG`, `OTHER`.
+
+### Admin document library ✅
+
+Requires the `ADMIN` role. The admin account is created from `ADMIN_SEED_USERNAME` / `ADMIN_SEED_PASSWORD`; its `grade` is `null`. A stored document is then built into the knowledge graph, which sends every page image to the AI. Documents are never shown to students. There is no download endpoint.
+
+| Method and path | Result |
+|---|---|
+| `POST /admin/documents` | `202` with the document in `PROCESSING`. `multipart/form-data` fields: `title` (1–200 characters), `grade` (6–9), `file` (PDF only). The file name is ignored. |
+| `GET /admin/documents` | All documents with their progress, newest first. Poll while any is `PROCESSING`. |
+| `POST /admin/documents/{id}/knowledge-graph` | `202`; starts or retries the graph of a stored document. Otherwise `409 GRAPH_NOT_ALLOWED`. |
+| `DELETE /admin/documents/{id}` | `204`; deletes the record and the file. Unknown id: `404`. Still processing: `409 UPLOAD_IN_PROGRESS`. If the document is in the graph and Neo4j is unreachable: `503 GRAPH_UNAVAILABLE`, nothing is deleted. |
+
+```json
+{ "id": "uuid", "title": "Ca dao quê hương", "grade": 6, "mediaType": null, "sizeBytes": 120000, "pageCount": null,
+  "status": "PROCESSING", "steps": ["RECEIVE", "CHECK_TYPE", "SAFETY_SCAN", "CHECK_PDF", "STORE", "TRANSCRIBE", "EXTRACT", "BUILD_GRAPH"],
+  "stepsDone": 2, "currentStep": "SAFETY_SCAN", "pagesRead": 0, "canBuildGraph": false, "graph": null, "errorCode": null, "errorMessage": null, "createdAt": "2026-11-30T04:00:00Z" }
+```
+
+Limits: `LIBRARY_MAX_FILE_MB` (default and maximum 50) and `LIBRARY_MAX_PDF_PAGES` (default 300).
+
+**Progress:** `steps` lists every task in order, so progress is `stepsDone` / `steps.length`. `status` is `PROCESSING`, `STORED` (file saved, no graph), `READY` (in the graph) or `FAILED`. `currentStep` is the running or failed task. `mediaType` and `pageCount` are `null` until the file is stored. During `TRANSCRIBE`, `pagesRead` counts up to `pageCount`. `graph` is `{lessons, texts, exercises, dropped}` when ready. `canBuildGraph` is true for a stored document whose graph has not started or failed.
+
+- Request errors (nothing is saved): `VALIDATION_ERROR`, `EMPTY_FILE`, `PAYLOAD_TOO_LARGE`, `UPLOAD_FAILED`.
+- Processing errors (`errorCode` on a `FAILED` document, no file is kept): `UNSUPPORTED_FILE_TYPE`, `FILE_REJECTED`, `FILE_CORRUPTED`, `PDF_ENCRYPTED`, `PDF_TOO_MANY_PAGES`, `STORAGE_UNAVAILABLE`, `UPLOAD_BUSY` (the queue of one running and three waiting jobs is full), `UPLOAD_INTERRUPTED` (backend restarted or the job stalled for 10 minutes), `INTERNAL_ERROR`.
+- Graph errors (the file stays stored and can be retried): `KNOWLEDGE_TOO_MANY_PAGES`, `VISION_NOT_SUPPORTED`, `NO_LESSON_FOUND`, `NO_EXERCISE_FOUND`, `GRAPH_UNAVAILABLE`, `AI_<kind>` (for example `AI_AUTH_ERROR`, `AI_INSUFFICIENT_CREDITS`), `FILE_CORRUPTED`, `INTERNAL_ERROR`. `KNOWLEDGE_GRAPH_NOT_CONFIGURED` and `LLM_NOT_CONFIGURED` appear on `STORED` documents.
 
 ### Planned contracts for Phases 2–3
 

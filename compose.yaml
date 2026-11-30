@@ -26,6 +26,24 @@ services:
       timeout: 3s
       retries: 20
 
+  neo4j:
+    # Knowledge graph of admin documents. The browser UI and Bolt are reachable from this machine only.
+    image: neo4j:2026.10.2-community
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-local-dev-only-change-me}
+    ports:
+      - "127.0.0.1:${NEO4J_HTTP_PORT:-7474}:7474"
+      - "127.0.0.1:${NEO4J_BOLT_PORT:-7687}:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
   backend:
     build: { context: ./backend }
     restart: unless-stopped
@@ -44,6 +62,14 @@ services:
       UPLOAD_MAX_PDF_PAGES: ${UPLOAD_MAX_PDF_PAGES:-10}
       UPLOAD_RETENTION_DAYS: ${UPLOAD_RETENTION_DAYS:-7}
       UPLOAD_MAX_FILES_PER_ASSIGNMENT: ${UPLOAD_MAX_FILES_PER_ASSIGNMENT:-5}
+      LIBRARY_MAX_FILE_MB: ${LIBRARY_MAX_FILE_MB:-50}
+      LIBRARY_MAX_PDF_PAGES: ${LIBRARY_MAX_PDF_PAGES:-300}
+      NEO4J_URI: ${NEO4J_URI-bolt://neo4j:7687}
+      NEO4J_USERNAME: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-local-dev-only-change-me}
+      KNOWLEDGE_MAX_PAGES: ${KNOWLEDGE_MAX_PAGES:-150}
+      ADMIN_SEED_USERNAME: ${ADMIN_SEED_USERNAME:-}
+      ADMIN_SEED_PASSWORD: ${ADMIN_SEED_PASSWORD:-}
       LLM_PROVIDER_DATA_COLLECTION: ${LLM_PROVIDER_DATA_COLLECTION:-deny}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
       EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
@@ -80,3 +106,4 @@ services:
 volumes:
   postgres_data:
   uploads_data:
+  neo4j_data:
