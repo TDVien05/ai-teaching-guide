@@ -38,7 +38,6 @@ import java.util.function.Function;
 import org.neo4j.driver.exceptions.Neo4jException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.ContextClosedEvent;
@@ -135,17 +134,12 @@ public class KnowledgeIngestService {
         if (!active.add(documentId)) {
             return;
         }
-        Map<String, String> context = MDC.getCopyOfContextMap();
         try {
             executor.execute(() -> {
-                if (context != null) {
-                    MDC.setContextMap(context);
-                }
                 try {
                     process(documentId);
                 } finally {
                     active.remove(documentId);
-                    MDC.clear();
                 }
             });
         } catch (RejectedExecutionException e) {

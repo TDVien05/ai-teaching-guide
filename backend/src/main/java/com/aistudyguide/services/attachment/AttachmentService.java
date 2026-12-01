@@ -16,6 +16,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -28,6 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Service
 public class AttachmentService {
+
+    private static final Logger log = LoggerFactory.getLogger(AttachmentService.class);
 
     private final AssignmentRepository assignments;
     private final AttachmentRepository attachments;
@@ -76,6 +80,8 @@ public class AttachmentService {
                 stored.sizeBytes(), stored.pageCount(),
                 Instant.now(clock).plus(Duration.ofDays(properties.retentionDays()))));
         UUID id = saved.getId();
+        log.info("Attachment accepted: mediaType={} bytes={} pages={}", stored.mediaType(), stored.sizeBytes(),
+                stored.pageCount());
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
@@ -105,6 +111,7 @@ public class AttachmentService {
         attachments.delete(attachment); // cascade: attachment_pages, content_chunks
         attachments.flush();
         drafts.recompute(assignmentId);
+        log.info("Attachment deleted");
         if (key != null) {
             cleanup.deleteAfterCommit(List.of(key));
         }

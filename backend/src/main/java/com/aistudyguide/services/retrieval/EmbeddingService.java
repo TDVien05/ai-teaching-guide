@@ -64,6 +64,7 @@ public class EmbeddingService {
                 }
             });
         } catch (RejectedExecutionException e) {
+            log.warn("Embedding backfill not scheduled: queue full");
             running.set(false);
         }
     }
@@ -73,6 +74,7 @@ public class EmbeddingService {
         if (!isConfigured()) {
             return 0;
         }
+        long started = System.nanoTime();
         int done = 0;
         for (int batch = 0; batch < MAX_BATCHES_PER_RUN; batch++) {
             List<ContentChunkStore.PendingChunk> pending = store.findNeedingEmbedding(model(), properties.batchSize());
@@ -92,6 +94,9 @@ public class EmbeddingService {
                 break;
             }
         }
+        if (done > 0) {
+            log.info("Embedding backfill: embedded={} durationMs={}", done, (System.nanoTime() - started) / 1_000_000);
+        }
         return done;
     }
 
@@ -104,6 +109,7 @@ public class EmbeddingService {
             return Optional.empty();
         }
         if (usage.countTaskToday(userId, LlmUsage.Task.EMBEDDING) >= properties.maxSearchesPerUserPerDay()) {
+            log.info("Query embedding skipped: daily limit reached, using keyword search");
             return Optional.empty();
         }
         try {

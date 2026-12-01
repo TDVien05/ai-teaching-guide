@@ -17,6 +17,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,6 +28,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class SearchService {
+
+    private static final Logger log = LoggerFactory.getLogger(SearchService.class);
 
     public enum MatchType { KEYWORD, SEMANTIC }
 
@@ -100,23 +105,46 @@ public class SearchService {
         return hybrid(userId, assignmentId, query, tokens, Math.max(k * 3, 10)).ranked().stream().limit(k).toList();
     }
 
+    /**
+     * Ranked passages of the student's own content for tutor chat. The filter is applied to all candidates, so the caller
+     * can cut to its own size afterwards.
+     *
+     * @param assignmentId  {@code null} searches all of this student's assignments
+     * @param keywordQuery  the words to match
+     * @param semanticQuery the text to embed; {@code null} searches by keyword only
+     */
+    public List<ScoredChunk> chatCandidates(UUID userId, UUID assignmentId, String keywordQuery, String semanticQuery,
+                                            Predicate<ChunkHit> filter) {
+        List<String> tokens = tokens(keywordQuery);
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        return hybrid(userId, assignmentId, semanticQuery, tokens, CANDIDATES).ranked().stream()
+                .filter(c -> filter.test(c.chunk()))
+                .toList();
+    }
+
     private record HybridResult(List<ScoredChunk> ranked, Mode mode) {
     }
 
     private HybridResult hybrid(UUID userId, UUID assignmentId, String query, List<String> tokens, int candidates) {
+        long started = System.nanoTime();
         List<ChunkHit> keyword = store.keywordSearch(userId, assignmentId, String.join(" & ", prefixed(tokens)), candidates);
         if (keyword.isEmpty() && tokens.size() > 1) {
             keyword = store.keywordSearch(userId, assignmentId, String.join(" | ", prefixed(tokens)), candidates);
         }
         List<ChunkHit> semantic = List.of();
         Mode mode = Mode.KEYWORD_ONLY;
-        Optional<float[]> vector = embeddings.embedQuery(userId, query);
+        Optional<float[]> vector = query == null ? Optional.empty() : embeddings.embedQuery(userId, query);
         if (vector.isPresent()) {
             mode = Mode.HYBRID;
             semantic = store.vectorSearch(userId, assignmentId, vector.get(), embeddings.model(), candidates).stream()
                     .filter(h -> h.score() >= MIN_SIMILARITY)
                     .toList();
         }
+        log.info("Content search: scope={} mode={} keywordHits={} semanticHits={} durationMs={}",
+                assignmentId == null ? "all" : "assignment", mode, keyword.size(), semantic.size(),
+                (System.nanoTime() - started) / 1_000_000);
         return new HybridResult(fuse(keyword, semantic), mode);
     }
 

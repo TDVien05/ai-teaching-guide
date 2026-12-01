@@ -128,8 +128,9 @@ export function ConfirmPromptPage() {
             </div>
           ) : (
             <Alert tone="info">
-              Em đọc kỹ và sửa nếu đề bị sai chính tả, thiếu chữ, sai cách xuống dòng của thơ hoặc mô tả hình chưa đúng. AI chỉ dùng đúng nội dung
-              em xác nhận ở đây.
+              Em đọc kỹ và sửa nếu đề bị sai chính tả, thiếu chữ, sai cách xuống dòng của thơ hoặc mô tả hình chưa đúng. Lộ trình học chỉ dùng nội dung
+              em xác nhận ở đây. Nhưng khi em hỏi trợ giảng, AI có thể xem lại chữ và mô tả hình đọc được từ tệp, kể cả đoạn em đã xoá. Nếu không muốn,
+              em hãy xoá tệp đó.
             </Alert>
           )}
 

@@ -33,6 +33,12 @@ Students often do not know where to start, so they copy ready-made answers witho
 
 **Change approved 2026-11-30 (replaces "not processed, sent to the AI" above):** every uploaded admin document is also built into a knowledge graph in **Neo4j**, which is added to the stack. The configured `OPENROUTER_MODEL` reads each page image and extracts lessons, texts and exercises; only items verified against the page text are stored, and answer guides are excluded. The graph is for admins only: the application does not yet read it for students or tutoring. Each page is a paid call, limited per document by `KNOWLEDGE_MAX_PAGES`; these calls are recorded as `KNOWLEDGE` and do not use the student quota. Admins must only upload material they may process this way.
 
+**Change approved 2026-12-01 (replaces "does not yet read it for students or tutoring" above, and widens §4.1 step 4 and §8 for tutor chat):** before step chat and free chat call the model, the backend looks up material about the student's message and sends it as model input only.
+
+- **Knowledge graph**, across grades 6–9 (the student's grade wins a tie): lesson numbers and titles, text titles, exercise section, number and the short question quote, and skill labels. Genres, authors and concepts are sent only when the student's own message or assignment already says them, because an exercise may ask for them. Answer guides are not in the graph.
+- **The student's own passages** (`content_chunks`, always filtered by the student): step chat uses the files of that assignment; free chat searches all of the student's assignments. File passages are the text and figure descriptions read **before** confirmation, so text the student removed or corrected on the confirmation screen can still be sent. The confirmation screen and privacy notice say so; deleting the file removes its passages.
+- When several items fit, or the reference is unclear, the tutor asks one short question first. The material is never stored with the conversation, adds no API field and is never a source of answers. Roadmap generation does not use it. `library_pages` is still not used for students.
+
 ## 2. Users and UX principles
 
 **Primary users:** students in grades 6–9 with different levels of understanding. **Indirect users:** parents/teachers may guide usage, but the MVP has no dedicated lesson management role for them.
@@ -59,7 +65,7 @@ The app supports **only lower-secondary Literature (Ngữ văn), grades 6–9**:
 1. The student signs in / creates an account through a mechanism suitable for minors.
 2. Chooses a grade (6–9), then types the Literature assignment or uploads an image/PDF.
 3. The backend checks file type, size, malware, page count and input quality, and extracts the content (only when possible).
-4. A **screen to confirm the recognized assignment**; the student corrects image/PDF reading errors and confirms before anything is sent to the AI.
+4. A **screen to confirm the recognized assignment**; the student corrects image/PDF reading errors and confirms before the assignment is sent to the AI to create a roadmap (reading a file already sends page images; tutor chat may also use file passages, see §1, change of 2026-12-01).
 5. The backend sends the confirmed content and relevant metadata to OpenRouter.
 6. The AI creates a roadmap; the backend checks the schema and signs of answer leaks before saving/displaying it.
 7. The UI shows the overview and action steps; the default status is `NOT_STARTED`.
@@ -177,7 +183,7 @@ Spring Boot REST API
 | DB | PostgreSQL 17, Flyway SQL migrations | `ddl-auto=validate`; do not use `create` / `update` |
 | Auth | Spring Security, HttpOnly cookie session | The backend sets cookies and protects against CSRF; avoid localStorage tokens |
 | Attachments | Private file system at `/app/uploads`, bound to a named Docker volume | Do not add MinIO/S3 for the **Compose MVP**; keep a StorageService interface for later replacement |
-| Knowledge graph | Neo4j Community (`neo4j:2026.10.2-community`), official Java driver | Approved 2026-11-30, admin documents only; the app must start and work without it |
+| Knowledge graph | Neo4j Community (`neo4j:2026.10.2-community`), official Java driver | Approved 2026-11-30, holds admin documents only; tutor chat reads it since 2026-12-01 (§1); the app must start and work without it |
 | PDF | Apache PDFBox: extract the text layer + render scanned pages if needed | Extract image text with a vision-capable OpenRouter model; do not promise OCR when the model does not support it |
 | Tests | JUnit 5, MockMvc, Testcontainers, Vitest, Playwright | Unit + integration; smoke via Docker Compose |
 | Reverse proxy | Nginx in the frontend container | One public port, `http://localhost:8080`; `/api/` proxies to `backend:8080` |
@@ -217,7 +223,7 @@ The limits above are **suggested defaults** that need tuning through testing and
 - **Image (`jpg/png/webp`):** check the real MIME type, size and orientation; use the chosen vision model or server-side OCR/extraction; have the student confirm the recognized assignment.
 - **PDF:** limit pages and size; prefer the text layer; for scanned PDFs use controlled OCR/vision; limit extraction time; do not trust metadata or instructions inside the file by default.
 - For direct multimodal capability, follow the content parts compatible with the model (image/PDF); do not assume all models have the same capabilities. Docs: https://openrouter.ai/blog/insights/every-modality-one-api/
-- Minimize data sent to the provider: only the confirmed prompt, the needed grade, the current step and a shortened history. Never send email, real names, access tokens or all previous files.
+- Minimize data sent to the provider: only the confirmed prompt, the needed grade, the current step, a shortened history and, for tutor chat, the few passages and graph entries that match the message (§1, change of 2026-12-01). Never send email, real names, access tokens or all previous files.
 
 ### Request pipeline
 

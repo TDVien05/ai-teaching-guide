@@ -15,6 +15,8 @@ import com.aistudyguide.repo.tutoring.ConversationRepository;
 import com.aistudyguide.repo.tutoring.MessageRepository;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +26,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** Chat about an assignment step: check ownership, save the message, hand the work to the worker after commit. */
 @Service
 public class StepMessageService {
+
+    private static final Logger log = LoggerFactory.getLogger(StepMessageService.class);
 
     private final RoadmapStepRepository steps;
     private final ConversationRepository conversations;
@@ -73,7 +77,10 @@ public class StepMessageService {
                             "stepId", stepId, "status", "QUEUED"));
                     worker.queue(userId, stepId, conversation.getId(), studentMessage.getId(), request.message(),
                             request.requestHint(), jobId);
+                    log.info("Step chat job queued: jobId={} messageChars={}", jobId,
+                            request.message().length());
                 } catch (java.util.concurrent.RejectedExecutionException e) {
+                    log.warn("Step chat job rejected: jobId={} reason=queue_full", jobId);
                     events.publish(userId, "job", java.util.Map.of("type", "STEP_CHAT", "jobId", jobId,
                             "stepId", stepId, "status", "FAILED", "code", "JOB_QUEUE_FULL",
                             "message", "Trợ giảng đang bận. Em thử gửi lại sau nhé."));

@@ -14,11 +14,15 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 @Component
 public class RoadmapGenerator {
+
+    private static final Logger log = LoggerFactory.getLogger(RoadmapGenerator.class);
     /** The prompt asks for at most 300 characters per step field; the extra room avoids rejecting near misses. */
     static final int MAX_STEP_TEXT_CHARS = 400;
     private static final Pattern ANSWER_LEAK = Pattern.compile(
@@ -64,6 +68,7 @@ public class RoadmapGenerator {
             throw clarification(draft);
         }
         if (draft == null) {
+            log.warn("Roadmap reply rejected, asking once more");
             messages = List.of(
                     Map.of("role", "system", "content", system.text()),
                     Map.of("role", "user", "content", input),
@@ -77,7 +82,12 @@ public class RoadmapGenerator {
             }
             draft = parse(completion, assignment);
         }
-        if (draft == null) throw invalid();
+        if (draft == null) {
+            log.warn("Roadmap generation failed: code=ROADMAP_INVALID_RESPONSE");
+            throw invalid();
+        }
+        log.info("Roadmap draft accepted: steps={} needsClarification={}", draft.steps().size(),
+                draft.needsClarification());
         return draft;
     }
 
@@ -85,28 +95,38 @@ public class RoadmapGenerator {
         try {
             int start = content.indexOf('{');
             int end = content.lastIndexOf('}');
-            if (start < 0 || end < start) return null;
+            if (start < 0 || end < start) return rejected("no_json");
             RoadmapDraft draft = mapper.readValue(content.substring(start, end + 1), RoadmapDraft.class);
             if (!"1.0".equals(draft.schemaVersion()) || !"vi-VN".equals(draft.language())
-                    || draft.grade() != assignment.getGrade()) return null;
+                    || draft.grade() != assignment.getGrade()) return rejected("schema_language_or_grade");
             if (draft.needsClarification()) {
                 return blankOrLong(draft.clarificationQuestion(), 500)
-                        || draft.steps() == null || !draft.steps().isEmpty() ? null : draft;
+                        || draft.steps() == null || !draft.steps().isEmpty() ? rejected("bad_clarification") : draft;
             }
             if (blankOrLong(draft.topic(), 200) || blankOrLong(draft.learningGoal(), 500)
-                    || draft.steps() == null || draft.steps().size() < 3 || draft.steps().size() > 8) return null;
+                    || draft.steps() == null || draft.steps().size() < 3 || draft.steps().size() > 8) {
+                return rejected("topic_goal_or_step_count");
+            }
             for (int i = 0; i < draft.steps().size(); i++) {
                 RoadmapDraft.Step step = draft.steps().get(i);
                 if (step == null || step.order() != i + 1 || blankOrLong(step.title(), 150)
                         || blankOrLong(step.objective(), 500) || blankOrLong(step.studentAction(), 1000)
                         || blankOrLong(step.guidingQuestion(), 500) || blankOrLong(step.selfCheck(), 500)
                         || Stream.of(step.title(), step.objective(), step.studentAction(), step.guidingQuestion(),
-                                step.selfCheck()).anyMatch(RoadmapGenerator::leaksAnswer)) return null;
+                                step.selfCheck()).anyMatch(RoadmapGenerator::leaksAnswer)) {
+                    return rejected("step_fields_or_leak_check step=" + (i + 1));
+                }
             }
             return draft;
         } catch (Exception e) {
-            return null;
+            return rejected("unreadable_json " + e.getClass().getSimpleName());
         }
+    }
+
+    /** @param reason a fixed code, never text from the reply */
+    private static RoadmapDraft rejected(String reason) {
+        log.warn("Roadmap reply failed validation: reason={}", reason);
+        return null;
     }
 
     private static boolean blankOrLong(String value, int max) {
@@ -132,6 +152,7 @@ public class RoadmapGenerator {
     }
 
     private static ApiException mapLlmError(LlmException error) {
+        log.warn("Roadmap generation failed: aiError={}", error.getKind());
         return switch (error.getKind()) {
             case NOT_CONFIGURED -> new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "LLM_NOT_CONFIGURED",
                     "Tính năng AI chưa được cấu hình. Em hãy nhờ người quản trị thiết lập nhé.");

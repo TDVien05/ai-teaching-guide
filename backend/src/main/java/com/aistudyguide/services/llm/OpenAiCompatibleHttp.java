@@ -65,20 +65,26 @@ public class OpenAiCompatibleHttp {
             if (attempt > 0) {
                 sleep(backoffBaseMillis * (1L << (attempt - 1)));
             }
+            long started = System.nanoTime();
+            log.info("AI HTTP request: method={} path={} attempt={}/{} timeoutMs={}", body == null ? "GET" : "POST",
+                    path, attempt + 1, MAX_RETRIES + 1, timeout.toMillis());
             try {
-                return call(client, path, body);
+                return call(client, path, body, started);
             } catch (LlmException e) {
                 last = e;
+                boolean retry = e.getKind() != LlmException.Kind.TIMEOUT && e.isTransient() && attempt < MAX_RETRIES;
+                // The exception message only holds safe technical detail (HTTP status), see LlmException.
+                log.warn("AI HTTP failed: path={} attempt={} durationMs={} willRetry={} error=\"{}\"", path,
+                        attempt + 1, millisSince(started), retry, e.getMessage());
                 if (e.getKind() == LlmException.Kind.TIMEOUT || !e.isTransient()) {
                     throw e;
                 }
-                log.warn("LLM transient error on {} (attempt {}): {}", path, attempt + 1, e.getKind());
             }
         }
         throw last;
     }
 
-    private JsonNode call(RestClient client, String path, Object body) {
+    private JsonNode call(RestClient client, String path, Object body, long started) {
         try {
             RestClient.RequestHeadersSpec<?> spec = body == null
                     ? client.get().uri(path)
@@ -86,6 +92,8 @@ public class OpenAiCompatibleHttp {
             return spec.exchange((request, response) -> {
                 HttpStatusCode status = response.getStatusCode();
                 byte[] bytes = response.getBody().readAllBytes();
+                log.info("AI HTTP response: path={} status={} durationMs={} responseBytes={}", path, status.value(),
+                        millisSince(started), bytes.length);
                 if (status.is2xxSuccessful()) {
                     try {
                         return objectMapper.readTree(bytes);
@@ -101,6 +109,10 @@ public class OpenAiCompatibleHttp {
             }
             throw new LlmException(LlmException.Kind.PROVIDER_ERROR, "io: " + e.getClass().getSimpleName());
         }
+    }
+
+    private static long millisSince(long startedNanos) {
+        return (System.nanoTime() - startedNanos) / 1_000_000;
     }
 
     static LlmException mapStatus(int status) {

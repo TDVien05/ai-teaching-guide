@@ -115,6 +115,36 @@ content_chunks
 - **Hybrid search** (`SearchService`): keyword (prefix tsquery, AND then falling back to OR) and vector (`SET LOCAL hnsw.iterative_scan = strict_order` so filtering by `user_id` does not lose results) are merged with RRF. Every query has `WHERE user_id = :me`.
 - **`retrieveContext(userId, assignmentId, query, k)`**: the integration point for Phases 2–3, used to put the most relevant prompt passages and figure descriptions into the roadmap/guidance prompt.
 
+## Tutor chat context
+
+`ChatContextService` runs inside the chat job, before the model call, and adds one `user` message with a `<tham_khao>` block just before the student's message. It is not stored in `messages`. The rules for it are in both tutor system prompts (`PROMPT_RULES`).
+
+| Part | Source | Selection | Limit |
+|---|---|---|---|
+| `<tai_lieu_cua_em>` | `SearchService.chatCandidates` (hybrid, filtered by `user_id`) | Step chat: `ATTACHMENT` chunks of that assignment, topped up by keyword with the step's title and objective. Free chat: all assignments; Vietnamese filler words are dropped and a chunk must share at least 2 words with the message | 4 chunks, 3000 characters |
+| `<sach>` | `KnowledgeLookup` → `KnowledgeGraphStore.readCatalog` | `KnowledgeMatcher`: text title, exercise wording, “bài N câu M”; every grade, own grade wins a tie | 5 entries; the whole block is at most 5000 characters |
+
+- `trang_thai="mo_ho"` means several candidates fit; the tutor asks one short question.
+- Matching runs in Java, so no student text is sent to Neo4j. The whole catalog is read for each message (no cache); revisit when the library grows.
+- Genres, authors and concepts are removed unless the student's text already contains them.
+- Each source fails on its own. After a Neo4j error the graph is skipped for 60 s.
+- Chat embeds the message under the same daily limit as search (`EMBEDDING_MAX_SEARCHES_PER_USER_PER_DAY`), then falls back to keywords.
+
+## Logging
+
+Every line carries the `requestId`; background executors copy it from the request that started the work (`BackgroundConfig.MDC_TASKS`), so `docker compose logs backend | grep <X-Request-Id>` shows one request from start to end. Scheduled jobs have no requestId. Embedding backfill runs are merged, so their lines carry the requestId of the request that started the run, even while embedding other chunks. Logs hold metadata only (counts, sizes, status, latency, tokens, cost, temporary chat job ids and admin document ids), never content or the ids of students and their data; `ChatKnowledgeIT` checks content for both chats.
+
+| Prefix | What it shows |
+|---|---|
+| `AI chat call` / `AI chat result` / `AI chat call failed` | task, model, request size, image count, tokens, cost, finish reason, latency |
+| `AI embedding call` / `result` / `failed` | model, number of inputs, dimensions, tokens, latency |
+| `AI HTTP request` / `response` / `failed` | path, attempt, HTTP status, response size, whether it will retry (also `GET /models`) |
+| `Neo4j call` / `Neo4j result` / `Neo4j failed` | operation (`readCatalog`, `replace`, `delete`), row count, latency, Neo4j error code |
+| `Chat job`, `Step chat job`, `Chat context`, `Content search`, `Knowledge graph lookup` | the steps of one tutor reply |
+| `Extraction`, `Vision`, `File`, `Roadmap`, `Assignment`, `Attachment`, `Library`, `Knowledge graph` | ingest, files, roadmaps and admin documents |
+
+Plain reads (lists, details) are not logged. A few low-value lines (storage reads and writes) are `DEBUG`.
+
 ## LLM calls
 
 - `OpenAiCompatibleHttp`: JDK HttpClient, 10 s connect timeout, read timeout `LLM_REQUEST_TIMEOUT_SECONDS`. At most 2 retries with 1 s → 2 s backoff, **only** for 429/5xx/408 from the provider; no retry on our own timeout. Errors are classified (`AUTH_ERROR`, `INSUFFICIENT_CREDITS`, `MODEL_UNAVAILABLE`...), and logs only record the error type.

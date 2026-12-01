@@ -38,6 +38,8 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -48,6 +50,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 public class AssignmentService {
+
+    private static final Logger log = LoggerFactory.getLogger(AssignmentService.class);
 
     private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[A-Za-z0-9-]{8,64}");
     private static final String DEFAULT_TITLE = "Bài tập mới";
@@ -108,7 +112,9 @@ public class AssignmentService {
         String title = TextNormalizer.normalizeOrNull(request.title());
         Assignment assignment = new Assignment(userId, Subjects.normalize(request.subject()), request.grade(),
                 title == null ? DEFAULT_TITLE : title, request.inputType(), prompt, key);
-        return new CreateResult(toDetail(assignments.saveAndFlush(assignment), userId), true);
+        Assignment created = assignments.saveAndFlush(assignment);
+        log.info("Assignment created: inputType={}", created.getInputType());
+        return new CreateResult(toDetail(created, userId), true);
     }
 
     @Transactional(readOnly = true)
@@ -186,6 +192,7 @@ public class AssignmentService {
                 embeddings.requestBackfill();
             }
         });
+        log.info("Assignment prompt confirmed: promptChars={}", prompt.length());
         return toDetail(saved, userId);
     }
 
@@ -202,6 +209,7 @@ public class AssignmentService {
         if (roadmaps.findByAssignmentIdAndStatus(assignmentId, Roadmap.Status.ACTIVE).isPresent()) {
             return get(userId, assignmentId);
         }
+        log.info("Roadmap requested");
         RoadmapDraft draft = roadmapGenerator.generate(userId, assignment);
         roadmapPersistence.save(userId, assignmentId, draft);
         return get(userId, assignmentId);
@@ -214,6 +222,7 @@ public class AssignmentService {
         List<String> fileKeys = attachments.findLiveKeysByAssignment(assignmentId);
         assignments.delete(assignment);
         storageCleanup.deleteAfterCommit(fileKeys);
+        log.info("Assignment deleted: files={}", fileKeys.size());
     }
 
     private Assignment owned(UUID userId, UUID assignmentId) {

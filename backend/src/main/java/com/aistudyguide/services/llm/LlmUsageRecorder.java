@@ -47,6 +47,7 @@ public class LlmUsageRecorder {
         }
         long used = repository.countGenerationSince(userId, startOfToday());
         if (used >= properties.maxRequestsPerUserPerDay()) {
+            log.warn("AI daily quota reached: used={} limit={}", used, properties.maxRequestsPerUserPerDay());
             throw new LlmException(LlmException.Kind.QUOTA_EXCEEDED, "daily limit");
         }
     }

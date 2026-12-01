@@ -8,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -16,6 +18,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OpenRouterChatClient {
+
+    private static final Logger log = LoggerFactory.getLogger(OpenRouterChatClient.class);
 
     /**
      * @param timeout           null uses the configured request timeout
@@ -63,6 +67,35 @@ public class OpenRouterChatClient {
         return properties.model();
     }
 
+    /** How big a request is, for logs: the content itself is never logged. */
+    private record PromptSize(int textChars, int images) {
+        static PromptSize of(List<Map<String, Object>> messages) {
+            int chars = 0;
+            int images = 0;
+            for (Map<String, Object> message : messages) {
+                Object content = message.get("content");
+                if (content instanceof String text) {
+                    chars += text.length();
+                } else if (content instanceof List<?> parts) {
+                    for (Object part : parts) {
+                        if (part instanceof Map<?, ?> map && "image_url".equals(map.get("type"))) {
+                            images++;
+                        } else if (part instanceof Map<?, ?> map && map.get("text") instanceof String text) {
+                            chars += text.length();
+                        }
+                    }
+                }
+            }
+            return new PromptSize(chars, images);
+        }
+    }
+
+    /** The provider's value, only if it looks like one of its short codes: provider text must not reach the log. */
+    private static String finishReason(JsonNode json) {
+        String reason = json.path("choices").path(0).path("finish_reason").asText("");
+        return reason.matches("[a-z_]{1,30}") ? reason : "unknown";
+    }
+
     public ChatResult chat(ChatCall call) {
         if (!properties.isConfigured()) {
             throw new LlmException(LlmException.Kind.NOT_CONFIGURED, null);
@@ -82,6 +115,11 @@ public class OpenRouterChatClient {
             body.put("reasoning", Map.of("enabled", false));
         }
 
+        PromptSize size = PromptSize.of(call.messages());
+        log.info("AI chat call: task={} model={} messages={} textChars={} images={} maxTokens={}",
+                call.task(), properties.model(), call.messages().size(), size.textChars(),
+                size.images(), body.get("max_tokens"));
+
         long started = System.nanoTime();
         try {
             JsonNode json = http.postJson(properties.baseUrl(), properties.apiKey(), "/chat/completions", body,
@@ -95,7 +133,11 @@ public class OpenRouterChatClient {
             BigDecimal cost = u.hasNonNull("cost") ? u.get("cost").decimalValue() : null;
             boolean truncated = call.options().requireComplete()
                     && "length".equals(json.path("choices").path(0).path("finish_reason").asText());
+            log.info("AI chat result: task={} durationMs={} inputTokens={} outputTokens={} cost={} finishReason={} "
+                            + "replyChars={}", call.task(), latency, in, out, cost,
+                    finishReason(json), content.isTextual() ? content.asText().length() : 0);
             if (truncated || !content.isTextual() || content.asText().isBlank()) {
+                log.warn("AI chat reply unusable: task={} reason={}", call.task(), truncated ? "truncated" : "empty");
                 usage.record(call.userId(), call.assignmentId(), call.task(), properties.model(), "BAD_RESPONSE",
                         in, out, latency, cost);
                 throw new LlmException(LlmException.Kind.BAD_RESPONSE, truncated ? "truncated" : "empty content");
@@ -103,6 +145,8 @@ public class OpenRouterChatClient {
             usage.record(call.userId(), call.assignmentId(), call.task(), properties.model(), "OK", in, out, latency, cost);
             return new ChatResult(content.asText(), in, out, latency, cost);
         } catch (LlmException e) {
+            log.warn("AI chat call failed: task={} kind={} durationMs={}", call.task(), e.getKind(),
+                    (System.nanoTime() - started) / 1_000_000);
             if (e.getKind() != LlmException.Kind.BAD_RESPONSE) {
                 usage.record(call.userId(), call.assignmentId(), call.task(), properties.model(), e.getKind().name(),
                         null, null, (System.nanoTime() - started) / 1_000_000, null);

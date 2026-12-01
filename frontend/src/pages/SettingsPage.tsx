@@ -98,7 +98,8 @@ export function SettingsPage() {
       <Card>
         <h2 className="text-lg font-semibold">Quyền riêng tư</h2>
         <p className="mt-2 text-sm text-slate-700">
-          Đề bài em xác nhận được gửi tới dịch vụ AI bên thứ ba để tạo gợi ý.{' '}
+          Đề bài em xác nhận, tin nhắn và những đoạn liên quan trong bài, tệp của em được gửi tới dịch vụ AI bên thứ ba để tạo
+          gợi ý.{' '}
           <Link to="/privacy" className="font-semibold text-teal-800 underline">
             Đọc thông báo quyền riêng tư
           </Link>

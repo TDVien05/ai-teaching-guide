@@ -11,6 +11,8 @@ import com.aistudyguide.security.AppUserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.nio.charset.StandardCharsets;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -28,6 +30,8 @@ import org.springframework.util.StringUtils;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository users;
     private final ConsentRecordRepository consents;
@@ -71,6 +75,7 @@ public class AuthService {
         AppUserPrincipal principal = AppUserPrincipal.from(user);
         establishSession(UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()),
                 httpRequest, httpResponse);
+        log.info("Account registered");
         return user;
     }
 
@@ -78,6 +83,7 @@ public class AuthService {
     public User login(LoginRequest request, HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         String username = request.username().trim();
         if (loginAttemptLimiter.isBlocked(username)) {
+            log.warn("Login blocked: too many failed attempts");
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_LOGIN_ATTEMPTS",
                     "Em đã nhập sai nhiều lần. Hãy đợi khoảng 15 phút rồi thử lại nhé.");
         }
@@ -87,10 +93,12 @@ public class AuthService {
                     UsernamePasswordAuthenticationToken.unauthenticated(username, request.password()));
         } catch (AuthenticationException ex) {
             loginAttemptLimiter.recordFailure(username);
+            log.info("Login failed: error={}", ex.getClass().getSimpleName());
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS",
                     "Tên đăng nhập hoặc mật khẩu chưa đúng.");
         }
         loginAttemptLimiter.recordSuccess(username);
+        log.info("Login succeeded");
         establishSession(authentication, httpRequest, httpResponse);
         AppUserPrincipal principal = (AppUserPrincipal) authentication.getPrincipal();
         return users.findById(principal.getId()).orElseThrow(ApiException::notFound);

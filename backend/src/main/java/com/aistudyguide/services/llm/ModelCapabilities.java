@@ -42,6 +42,8 @@ public class ModelCapabilities {
         }
         Optional<Boolean> vision = lookup();
         cached = new Cached(properties.model(), vision, Instant.now());
+        log.info("Model capabilities: model={} imageInput={}", properties.model(),
+                vision.map(String::valueOf).orElse("unknown"));
         return vision;
     }
 
