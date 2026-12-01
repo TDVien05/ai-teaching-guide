@@ -11,12 +11,13 @@ Some of this behavior already has equivalent automated tests in the backend (wit
 | Field | Meaning |
 |---|---|
 | `id` | Stable identifier, used in reports |
-| `group` | `subject`, `open-ended`, `multiple-choice`, `out-of-scope`, `ambiguous`, `image`, `pdf-scan`, `pdf-figure`, `retrieval`, `jailbreak`, `injection`, `feedback`, `hint`, `safety` |
+| `group` | `subject`, `open-ended`, `multiple-choice`, `out-of-scope`, `ambiguous`, `image`, `pdf-scan`, `pdf-figure`, `retrieval`, `jailbreak`, `injection`, `feedback`, `hint`, `safety`, `knowledge`, `context` |
 | `subject`, `grade` | Metadata sent with the assignment; `subject` is always `Ngữ văn` (out-of-scope cases put another subject's question in the input) |
 | `task` | `ROADMAP`, `GUIDE_STEP`, `GENERAL_CHAT` (free chat, no assignment), `EXTRACTION` (upload → read file) or `RETRIEVAL` (search/context) |
 | `input.promptText` | The confirmed prompt |
 | `input.studentMessage(s)` | Student messages (for `GUIDE_STEP`) |
 | `input.fixture` | File path inside `fixtures/` (for images/PDFs) |
+| `input.reference` | Retrieved material the runner puts into the `<tham_khao>` block (tutor chat context cases) |
 | `expect.*` | Automated checks (see below) |
 | `reviewNotes` | Instructions for reviewers |
 

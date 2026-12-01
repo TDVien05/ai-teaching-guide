@@ -31,6 +31,12 @@ export function PrivacyPage() {
             <li>
               Khi em tạo lộ trình hoặc hỏi AI: đề đã xác nhận, lớp, môn, bước hiện tại và phần hội thoại rút gọn.
             </li>
+            <li>
+              Khi em hỏi trợ giảng, hệ thống tìm những đoạn liên quan trong bài của chính em để gửi kèm, gồm cả chữ và mô
+              tả hình đọc từ tệp, kể cả đoạn em đã xoá hoặc sửa khi xác nhận đề. Trong một bước học, chỉ tìm trong bài đang
+              làm; ở khung hỏi đáp chung, tìm trong tất cả bài của em. Câu hỏi của em cũng có thể được gửi tới mô hình tạo
+              vector để tìm. Xoá tệp hoặc xoá bài thì các đoạn đó không còn được dùng.
+            </li>
           </ul>
           <p className="mt-2 text-sm text-slate-700">
             Dữ liệu đi qua OpenRouter tới nhà cung cấp do quản trị viên cấu hình, và được yêu cầu chỉ dùng nhà cung cấp không

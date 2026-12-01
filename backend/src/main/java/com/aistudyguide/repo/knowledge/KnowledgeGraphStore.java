@@ -4,6 +4,7 @@ import com.aistudyguide.common.config.KnowledgeProperties;
 import com.aistudyguide.common.lib.Taxonomy;
 import jakarta.annotation.PreDestroy;
 import java.text.Normalizer;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,12 +12,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Config;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Session;
+import org.neo4j.driver.TransactionConfig;
 import org.neo4j.driver.TransactionContext;
+import org.neo4j.driver.Value;
+import org.neo4j.driver.exceptions.Neo4jException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -27,8 +34,26 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class KnowledgeGraphStore {
 
+    private static final Logger log = LoggerFactory.getLogger(KnowledgeGraphStore.class);
+
     private static final List<String> LABELS =
             List.of("Document", "Lesson", "Text", "Exercise", "Page", "Author", "Genre", "Skill", "Concept");
+
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(2);
+
+    private static final String TEXT_MAP = "{title: t.title, "
+            + "author: head([(t)-[:WRITTEN_BY]->(a:Author) | a.name]), "
+            + "genre: head([(t)-[:HAS_GENRE]->(g:Genre) | g.name])}";
+
+    private static final String EXERCISES = "MATCH (d:Document)-[:HAS_LESSON]->(l:Lesson)-[:HAS_EXERCISE]->(e:Exercise) "
+            + "RETURN d.grade AS grade, l.number AS lesson, l.title AS lessonTitle, e.section AS section, "
+            + "e.number AS number, e.quote AS quote, [(e)-[:ABOUT]->(t:Text) | " + TEXT_MAP + "] AS texts, "
+            + "[(e)-[:PRACTICES]->(s:Skill) | s.name] AS skills, [(e)-[:MENTIONS]->(c:Concept) | c.name] AS concepts "
+            + "ORDER BY grade, lesson, section, number";
+
+    private static final String TEXTS = "MATCH (d:Document)-[:HAS_LESSON]->(l:Lesson)-[:HAS_TEXT]->(t:Text) "
+            + "RETURN d.grade AS grade, l.number AS lesson, l.title AS lessonTitle, [" + TEXT_MAP + "] AS texts "
+            + "ORDER BY grade, lesson, t.title";
 
     private final KnowledgeProperties properties;
     private Driver driver;
@@ -40,23 +65,81 @@ public class KnowledgeGraphStore {
 
     /** Replaces everything stored for this document in one transaction. */
     public void replace(GraphDocument document) {
-        ensureConstraints();
-        try (Session session = driver().session()) {
-            session.executeWriteWithoutResult(tx -> {
-                removeDocument(tx, document.id());
-                write(tx, document);
-                removeUnusedShared(tx);
-            });
-        }
+        String detail = "documentId=" + document.id() + " lessons=" + document.lessons().size()
+                + " texts=" + document.lessons().stream().mapToInt(l -> l.texts().size()).sum()
+                + " exercises=" + document.lessons().stream().mapToInt(l -> l.exercises().size()).sum();
+        timed("replace", detail, () -> {
+            ensureConstraints();
+            try (Session session = driver().session()) {
+                session.executeWriteWithoutResult(tx -> {
+                    removeDocument(tx, document.id());
+                    write(tx, document);
+                    removeUnusedShared(tx);
+                });
+            }
+            return "ok";
+        });
     }
 
     public void delete(UUID documentId) {
-        try (Session session = driver().session()) {
-            session.executeWriteWithoutResult(tx -> {
-                removeDocument(tx, documentId);
-                removeUnusedShared(tx);
-            });
+        timed("delete", "documentId=" + documentId, () -> {
+            try (Session session = driver().session()) {
+                session.executeWriteWithoutResult(tx -> {
+                    removeDocument(tx, documentId);
+                    removeUnusedShared(tx);
+                });
+            }
+            return "ok";
+        });
+    }
+
+    /** Logs one call to Neo4j. Error messages are left out: they can repeat query parameters, which hold book text. */
+    private static <T> T timed(String operation, String detail, Supplier<T> call) {
+        log.info("Neo4j call: operation={} {}", operation, detail);
+        long started = System.nanoTime();
+        try {
+            T result = call.get();
+            log.info("Neo4j result: operation={} status=ok durationMs={}{}", operation,
+                    (System.nanoTime() - started) / 1_000_000,
+                    result instanceof List<?> list ? " rows=" + list.size() : "");
+            return result;
+        } catch (RuntimeException e) {
+            log.warn("Neo4j failed: operation={} durationMs={} error={} code={}", operation,
+                    (System.nanoTime() - started) / 1_000_000, e.getClass().getSimpleName(),
+                    e instanceof Neo4jException neo4j ? neo4j.code() : "none");
+            throw e;
         }
+    }
+
+    /**
+     * Every exercise and text in the graph, for matching in the application: no student text is sent to Neo4j. Document
+     * titles (free text typed by an admin) and the quotes of reading texts are not read.
+     */
+    public List<KnowledgeEntry> readCatalog() {
+        return timed("readCatalog", "timeoutMs=" + READ_TIMEOUT.toMillis(), this::queryCatalog);
+    }
+
+    private List<KnowledgeEntry> queryCatalog() {
+        TransactionConfig config = TransactionConfig.builder().withTimeout(READ_TIMEOUT).build();
+        try (Session session = driver().session()) {
+            List<KnowledgeEntry> entries = new ArrayList<>();
+            session.run(EXERCISES, Map.of(), config).forEachRemaining(r -> entries.add(new KnowledgeEntry(
+                    r.get("grade").asInt(), r.get("lesson").asInt(), r.get("lessonTitle").asString(""),
+                    r.get("section").asString(), r.get("number").asInt(), r.get("quote").asString(),
+                    r.get("texts").asList(KnowledgeGraphStore::relatedText),
+                    r.get("skills").asList(Value::asString), r.get("concepts").asList(Value::asString))));
+            session.run(TEXTS, Map.of(), config).forEachRemaining(r -> entries.add(new KnowledgeEntry(
+                    r.get("grade").asInt(), r.get("lesson").asInt(), r.get("lessonTitle").asString(""),
+                    null, null, null, r.get("texts").asList(KnowledgeGraphStore::relatedText),
+                    List.of(), List.of())));
+            // The same book uploaded twice must not make every reference ambiguous.
+            return entries.stream().distinct().toList();
+        }
+    }
+
+    private static KnowledgeEntry.RelatedText relatedText(Value value) {
+        return new KnowledgeEntry.RelatedText(value.get("title").asString(),
+                value.get("author").asString(null), value.get("genre").asString(null));
     }
 
     private static void removeDocument(TransactionContext tx, UUID documentId) {
@@ -184,6 +267,8 @@ public class KnowledgeGraphStore {
                     AuthTokens.basic(properties.neo4jUsername(), properties.neo4jPassword()),
                     Config.builder()
                             .withConnectionTimeout(5, TimeUnit.SECONDS)
+                            // The default (60s) would stall a chat reply when Neo4j is down.
+                            .withConnectionAcquisitionTimeout(6, TimeUnit.SECONDS)
                             .withMaxTransactionRetryTime(10, TimeUnit.SECONDS)
                             .build());
         }

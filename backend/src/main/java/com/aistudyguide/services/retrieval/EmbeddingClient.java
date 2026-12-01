@@ -12,11 +12,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /** Calls {@code POST /embeddings} (OpenAI-compatible; OpenRouter by default). Records {@code llm_usage} with task EMBEDDING. */
 @Component
 public class EmbeddingClient {
+
+    private static final Logger log = LoggerFactory.getLogger(EmbeddingClient.class);
 
     public record EmbeddingBatch(List<float[]> vectors, int dimensions) {
     }
@@ -56,6 +60,8 @@ public class EmbeddingClient {
         }
         body.put("provider", Map.of("data_collection", llm.providerDataCollection()));
 
+        log.info("AI embedding call: model={} inputs={} textChars={}", properties.model(), inputs.size(),
+                inputs.stream().mapToInt(String::length).sum());
         long started = System.nanoTime();
         try {
             JsonNode json = http.postJson(properties.effectiveBaseUrl(llm), properties.effectiveApiKey(llm),
@@ -87,8 +93,13 @@ public class EmbeddingClient {
                     u.hasNonNull("prompt_tokens") ? u.get("prompt_tokens").asInt() : null, 0,
                     (System.nanoTime() - started) / 1_000_000,
                     u.hasNonNull("cost") ? u.get("cost").decimalValue() : null);
+            log.info("AI embedding result: vectors={} dimensions={} durationMs={} inputTokens={} cost={}",
+                    vectors.length, dims, (System.nanoTime() - started) / 1_000_000,
+                    u.path("prompt_tokens").asInt(0), u.path("cost").asDouble(0));
             return new EmbeddingBatch(List.of(vectors), dims);
         } catch (LlmException e) {
+            log.warn("AI embedding call failed: kind={} durationMs={}", e.getKind(),
+                    (System.nanoTime() - started) / 1_000_000);
             usage.record(userId, null, LlmUsage.Task.EMBEDDING, properties.model(), e.getKind().name(), null, null,
                     (System.nanoTime() - started) / 1_000_000, (BigDecimal) null);
             throw e;

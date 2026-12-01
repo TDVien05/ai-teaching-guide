@@ -58,7 +58,7 @@ export function AdminDocumentsPage() {
       <header className="border-b border-slate-200 px-4 pt-4 sm:px-6">
         <p className="text-xs text-slate-500">Không gian quản trị <span aria-hidden>/</span> Tài liệu</p>
         <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900">Tải tài liệu lên</h1>
-        <p className="mt-1 text-sm text-slate-600">Tài liệu tải lên được AI đọc và đưa vào đồ thị tri thức. Học sinh không nhìn thấy.</p>
+        <p className="mt-1 text-sm text-slate-600">Tài liệu tải lên được AI đọc và đưa vào đồ thị tri thức. Học sinh không xem được tệp; khi trò chuyện, trợ giảng dùng thông tin trong đồ thị (tên bài, văn bản, câu hỏi).</p>
         {/* One view for now; more views become tabs here. */}
         <p className="mt-3 inline-flex items-center gap-2 border-b-2 border-teal-700 pb-2 text-sm font-semibold text-slate-900">
           <List aria-hidden className="h-4 w-4" /> Danh sách

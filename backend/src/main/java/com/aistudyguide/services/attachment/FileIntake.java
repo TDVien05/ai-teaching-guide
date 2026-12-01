@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -19,6 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @Component
 public class FileIntake {
+
+    private static final Logger log = LoggerFactory.getLogger(FileIntake.class);
 
     public static final Set<FileTypeSniffer.Kind> ANY_KIND = EnumSet.allOf(FileTypeSniffer.Kind.class);
 
@@ -92,15 +96,21 @@ public class FileIntake {
     public TypedFile detect(byte[] content, Set<FileTypeSniffer.Kind> allowed) {
         FileTypeSniffer.DetectedType type = FileTypeSniffer.detect(content)
                 .filter(t -> allowed.contains(t.kind()))
-                .orElseThrow(() -> new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE_TYPE",
-                        allowed.contains(FileTypeSniffer.Kind.IMAGE)
-                                ? "Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc tệp PDF."
-                                : "Chỉ hỗ trợ tệp PDF."));
+                .orElseThrow(() -> {
+                    log.info("File rejected: code=UNSUPPORTED_FILE_TYPE bytes={}", content.length);
+                    return new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FILE_TYPE",
+                            allowed.contains(FileTypeSniffer.Kind.IMAGE)
+                                    ? "Chỉ hỗ trợ ảnh JPG, PNG, WEBP hoặc tệp PDF."
+                                    : "Chỉ hỗ trợ tệp PDF.");
+                });
         return new TypedFile(content, type);
     }
 
     public ScannedFile scan(TypedFile file) {
-        if (!scanner.scan(file.content, file.type).clean()) {
+        MalwareScanner.Verdict verdict = scanner.scan(file.content, file.type);
+        if (!verdict.clean()) {
+            log.warn("File rejected by safety scan: reason={} mediaType={} bytes={}", verdict.reason(),
+                    file.type.mediaType(), file.content.length);
             throw unprocessable("FILE_REJECTED",
                     "Tệp có thành phần không an toàn (ví dụ mã chạy tự động) nên không được tải lên.");
         }
@@ -109,9 +119,16 @@ public class FileIntake {
 
     public CheckedFile inspect(ScannedFile scanned, int maxPdfPages) {
         TypedFile file = scanned.file;
-        int pageCount = file.type.kind() == FileTypeSniffer.Kind.PDF
-                ? checkPdf(file.content, maxPdfPages)
-                : checkImage(file.content);
+        int pageCount;
+        try {
+            pageCount = file.type.kind() == FileTypeSniffer.Kind.PDF
+                    ? checkPdf(file.content, maxPdfPages)
+                    : checkImage(file.content);
+        } catch (ApiException e) {
+            log.info("File rejected: code={} mediaType={} bytes={}", e.getCode(), file.type.mediaType(),
+                    file.content.length);
+            throw e;
+        }
         return new CheckedFile(file, pageCount);
     }
 
@@ -122,6 +139,8 @@ public class FileIntake {
         try {
             key = storage.store(file.content);
         } catch (IOException e) {
+            // The type tells a permission problem (AccessDeniedException) from other I/O failures; the message holds paths.
+            log.error("File storage failed: {}", e.getClass().getSimpleName());
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "STORAGE_UNAVAILABLE",
                     "Hệ thống chưa lưu được tệp. Em thử lại sau ít phút nhé.");
         }
@@ -134,6 +153,8 @@ public class FileIntake {
                 }
             }
         });
+        log.info("File stored: mediaType={} bytes={} pages={}", file.type.mediaType(), file.content.length,
+                checked.pageCount);
         return new StoredFile(key, file.type.mediaType(), file.content.length, checked.pageCount);
     }
 

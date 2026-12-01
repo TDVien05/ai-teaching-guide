@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -19,6 +21,8 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class LocalFileStorageService implements StorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(LocalFileStorageService.class);
 
     private static final Pattern KEY = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
@@ -45,12 +49,15 @@ public class LocalFileStorageService implements StorageService {
         } finally {
             Files.deleteIfExists(tmp);
         }
+        log.debug("Storage write: bytes={}", content.length);
         return key;
     }
 
     @Override
     public byte[] read(String storageKey) throws IOException {
-        return Files.readAllBytes(pathFor(storageKey));
+        byte[] content = Files.readAllBytes(pathFor(storageKey));
+        log.debug("Storage read: bytes={}", content.length);
+        return content;
     }
 
     @Override

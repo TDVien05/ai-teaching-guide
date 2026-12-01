@@ -8,11 +8,15 @@ import com.aistudyguide.repo.roadmap.RoadmapStepRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProgressService {
+
+    private static final Logger log = LoggerFactory.getLogger(ProgressService.class);
 
     private final RoadmapStepRepository steps;
     private final StepProgressRepository progress;
@@ -29,6 +33,7 @@ public class ProgressService {
         StepProgress entry = progress.findByUserIdAndStepId(userId, stepId)
                 .orElseGet(() -> new StepProgress(userId, stepId));
         entry.changeStatus(status, Instant.now(clock));
+        log.info("Step progress changed: status={}", status);
         return ProgressView.from(progress.saveAndFlush(entry));
     }
 }

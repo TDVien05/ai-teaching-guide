@@ -42,6 +42,9 @@ public class StorageCleanup {
     }
 
     public void deleteNow(Collection<String> keys) {
+        if (!keys.isEmpty()) {
+            log.info("Deleting stored files: count={}", keys.size());
+        }
         for (String key : keys) {
             try {
                 storage.delete(key);

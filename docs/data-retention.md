@@ -37,6 +37,8 @@ Only when an administrator configures a key. Every request to OpenRouter include
 |---|---|---|
 | Main model (`OPENROUTER_MODEL`), vision | Images of the **pages that need reading** (scanned pages, or pages with figures), downscaled to ≤ 2000 px | While processing uploaded files |
 | Main model (Phase 2–3) | Confirmed prompt, grade, subject (always Literature), current step, shortened history, retrieved context passages | During roadmap generation / guidance |
+| Main model, tutor chat | The student's message, plus matching passages of the student's own content and knowledge graph entries. File passages are unconfirmed, so **text removed on the confirmation screen (including personal data) can be sent** | During step chat and free chat |
+| Embedding model (`EMBEDDING_MODEL`), tutor chat | The student's chat message | During step chat and free chat |
 | Embedding model (`EMBEDDING_MODEL`) | Chunk text (confirmed prompt, page content, figure descriptions); search queries | During ingest (background) and search |
 
 **Not sent:** usernames, display names, emails, passwords, sessions/tokens, original file names. Text-only PDF pages are **not** sent as images.

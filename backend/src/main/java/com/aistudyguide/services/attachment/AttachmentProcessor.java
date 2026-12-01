@@ -121,6 +121,8 @@ public class AttachmentProcessor {
         if (attachment == null || assignment == null) {
             return;
         }
+        long started = System.nanoTime();
+        log.info("Extraction started: mediaType={}", attachment.getMediaType());
         Outcome outcome;
         try {
             byte[] bytes = storage.read(attachment.getStorageKey());
@@ -129,10 +131,13 @@ public class AttachmentProcessor {
                     ? processPdf(attachment, assignment, bytes, gate)
                     : processImage(attachment, assignment, bytes, gate);
         } catch (Exception e) {
-            log.warn("Extraction failed: {}", e.getClass().getSimpleName());
+            log.warn("Extraction failed: error={}", e.getClass().getSimpleName());
             outcome = new Outcome(Attachment.ExtractionStatus.FAILED, List.of(), List.of(MSG_FAILED));
         }
         persist(attachmentId, assignment, outcome);
+        log.info("Extraction finished: status={} pages={} warnings={} injectionSuspected={} durationMs={}",
+                outcome.status(), outcome.pages().size(), outcome.warnings().size(),
+                outcome.warnings().contains(MSG_INJECTION), (System.nanoTime() - started) / 1_000_000);
         events.publish(assignment.getUserId(), "job", java.util.Map.of("type", "INGESTION",
                 "assignmentId", assignment.getId(), "attachmentId", attachmentId,
                 "status", outcome.status().name()));
@@ -155,6 +160,7 @@ public class AttachmentProcessor {
                 int pageNo = i + 1;
                 PdfInspector.PageAnalysis analysis = pdf.analyze(i);
                 Kind kind = PageClassifier.classify(analysis, () -> pdf.inkRatio(index));
+                log.info("Extraction page: page={}/{} kind={}", pageNo, pageCount, kind);
                 switch (kind) {
                     case TEXT -> result.add(page(attachment, pageNo, Kind.TEXT, analysis.text(), TextMethod.TEXT_LAYER,
                             null, analysis));
@@ -251,8 +257,10 @@ public class AttachmentProcessor {
                                     List<String> warnings) throws Exception {
             if (available == null) {
                 if (!chat.isConfigured()) {
+                    log.info("Vision unavailable: reason=not_configured");
                     block(MSG_NOT_CONFIGURED);
                 } else if (capabilities.supportsImageInput().filter(v -> !v).isPresent()) {
+                    log.warn("Vision unavailable: reason=model_without_image_input");
                     block(MSG_NOT_SUPPORTED);
                 } else {
                     available = true;
@@ -267,6 +275,7 @@ public class AttachmentProcessor {
             try {
                 return Optional.of(vision.extract(mode, assignment.getUserId(), assignment.getId(), image.get(), mediaType));
             } catch (LlmException e) {
+                log.warn("Page not read by vision: page={} kind={}", pageNo, e.getKind());
                 switch (e.getKind()) {
                     case QUOTA_EXCEEDED -> block(MSG_QUOTA);
                     case AUTH_ERROR, INSUFFICIENT_CREDITS, MODEL_UNAVAILABLE, NOT_CONFIGURED -> block(MSG_PROVIDER);

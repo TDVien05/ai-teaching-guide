@@ -12,6 +12,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,6 +22,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class VisionExtractor {
+
+    private static final Logger log = LoggerFactory.getLogger(VisionExtractor.class);
 
     public enum Mode { TRANSCRIBE, DESCRIBE_FIGURES }
 
@@ -52,9 +56,13 @@ public class VisionExtractor {
                                 ? "Đây là ảnh một trang đề bài. Hãy làm đúng yêu cầu và trả về JSON."
                                 : "Đây là ảnh một trang đề bài có hình. Hãy mô tả các hình và trả về JSON."),
                         Map.of("type", "image_url", "image_url", Map.of("url", dataUrl)))));
+        log.info("Vision call: mode={} imageBytes={} promptVersion={}", mode, image.length, prompt.version());
         OpenRouterChatClient.ChatResult result = chat.chat(new OpenRouterChatClient.ChatCall(
                 LlmUsage.Task.EXTRACTION, userId, assignmentId, messages, mode == Mode.TRANSCRIBE ? 3000 : 1200));
-        return parse(result.content(), objectMapper);
+        VisionResult parsed = parse(result.content(), objectMapper);
+        log.info("Vision result: mode={} readable={} textChars={} figures={}", mode, parsed.readable(),
+                parsed.text().length(), parsed.figures().size());
+        return parsed;
     }
 
     /** Strict JSON parsing: accepts code fences, truncates long values, drops fields of the wrong type. */

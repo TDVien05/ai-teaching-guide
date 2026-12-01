@@ -9,6 +9,8 @@ import com.aistudyguide.repo.auth.UserRepository;
 import com.aistudyguide.services.storage.StorageCleanup;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,8 @@ import org.springframework.util.StringUtils;
 /** Profile and account deletion for the signed-in user. */
 @Service
 public class AccountService {
+
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
 
     private final UserRepository users;
     private final AuthService authService;
@@ -47,6 +51,7 @@ public class AccountService {
         if (request.grade() != null) {
             user.setGrade(request.grade());
         }
+        log.info("Profile updated");
         return UserResponse.from(users.save(user));
     }
 
@@ -55,11 +60,13 @@ public class AccountService {
     public void delete(UUID userId, String password) {
         User user = load(userId);
         if (!authService.passwordMatches(user, password)) {
+            log.warn("Account deletion refused: code=PASSWORD_MISMATCH");
             throw new ApiException(HttpStatus.FORBIDDEN, "PASSWORD_MISMATCH", "Mật khẩu xác nhận chưa đúng.");
         }
         List<String> fileKeys = attachments.findLiveKeysByUser(user.getId());
         users.delete(user);
         storageCleanup.deleteAfterCommit(fileKeys);
+        log.info("Account deleted: files={}", fileKeys.size());
     }
 
     private User load(UUID userId) {

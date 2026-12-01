@@ -108,13 +108,22 @@ Original image/PDF files are deleted automatically after `UPLOAD_RETENTION_DAYS`
 Set `ADMIN_SEED_USERNAME` and `ADMIN_SEED_PASSWORD` (12 to 72 characters) in `.env`, then run `docker compose up -d`. The account is created at startup if it does not exist. Signing in with it opens `/admin`, where admins upload, list and delete PDF documents. Students cannot see or open this workspace.
 
 - Each upload is processed in the background as listed tasks (receive, check type, safety scan, read PDF, store). The workspace shows `done/total` and the state of every task. The backend logs each task with the document id and duration: `docker compose logs -f backend | grep "Library upload"`.
-- After a file is stored (same safety checks as student uploads), it is built into the **knowledge graph** in a second queue: the AI reads every page (`OPENROUTER_MODEL`, vision), extracts lessons, texts and exercises, and the checked result is written to Neo4j. That is 8 tasks in total, with page progress. Documents are never shown to students and have no retention period.
+- After a file is stored (same safety checks as student uploads), it is built into the **knowledge graph** in a second queue: the AI reads every page (`OPENROUTER_MODEL`, vision), extracts lessons, texts and exercises, and the checked result is written to Neo4j. That is 8 tasks in total, with page progress. Students cannot open or download documents; tutor chat uses graph entries as model input (see **Tutor chat context** below). Documents have no retention period.
 - **Every page is a paid AI call** and its image is sent to the provider (`data_collection` follows `LLM_PROVIDER_DATA_COLLECTION`). In one six-page test this took about 6 s and $0.0004 per page, including extraction. Only upload material you may process this way.
 - Page transcriptions are saved, so **Thử lại** after a failure only reads the missing pages, and jobs interrupted by a restart resume by themselves. Documents uploaded before this feature are not ingested until you press **Đưa vào đồ thị tri thức**.
 - The graph needs lesson headings like “Bài 1” with exercises (the layout of a Literature workbook). Answer guides (`Hướng dẫn làm bài tập`) are excluded. Extraction only keeps items verified against the page text, but **transcriptions can contain mistakes** (one test misread a diacritic in a text title), so check results.
 - Browse the graph at <http://localhost:7474> (user `neo4j`, password `NEO4J_PASSWORD`). Example: `MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 300`. Logs: `docker compose logs -f backend | grep "Knowledge graph"`.
 - An existing account is never changed: editing the password in `.env` does not reset it, and a student account with the same username is not promoted.
 - A lecturer workspace is planned but not implemented.
+
+## Tutor chat context
+
+Before step chat and free chat call the model, the backend looks up material about the message and sends it as a `<tham_khao>` data block:
+
+- the student's own passages (`content_chunks`): the files of that assignment in step chat, all of the student's assignments in free chat. File passages are the text read **before** the student confirmed the prompt;
+- matching knowledge graph entries from any grade. Matching uses text titles, the wording of exercise questions and references such as “bài 1 câu 2”.
+
+If several items fit equally well, the tutor is told to ask which one the student means. Without Neo4j or embeddings, chat still works. The matching thresholds are heuristics that have not been tuned on real data, and whether a real model follows the rules has not been measured. Logs show only counts: `docker compose logs -f backend | grep -E "Chat passages|Knowledge graph lookup"`.
 
 ## Environment variables
 
@@ -240,7 +249,8 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify`,
 | Typed assignments: create (idempotency), list, detail, confirm prompt, delete | ✅ |
 | **Admin workspace**: seeded admin account, role-based access, PDF document upload/list/delete (storage only) | ✅ |
 | **Knowledge graph** of admin documents (Neo4j): page reading, verified extraction, resume/retry | ✅ tested with a fake provider and a real Neo4j; one 6-page real-model run |
-| Lecturer workspace; using the graph for tutoring | ⏳ not started |
+| **Tutor chat context**: the student's own passages and knowledge graph entries sent with chat messages | ✅ tested with a fake provider and a real Neo4j, **not** with a real model |
+| Lecturer workspace | ⏳ not started |
 | **Image/PDF upload**: magic bytes, active content blocking, size/page/dimension limits, private storage, background processing | ✅ |
 | **PDFs with figures**: page classification, render + vision transcription of scanned pages, vision description of drawings/diagrams/tables | ✅ (tested with a fake OpenRouter, **not** with a real model) |
 | **Ingest**: `attachment_pages` → `content_chunks` (tsvector + pgvector), embedding backfill, re-embed on model change | ✅ |

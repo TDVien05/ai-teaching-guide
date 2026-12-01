@@ -18,7 +18,6 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -68,19 +67,8 @@ public class LibraryUploadProcessor {
 
     /** Must be called after the document row is committed. */
     public void submit(UUID documentId, byte[] content) {
-        // The worker thread keeps the upload request's id, so all lines of one upload can be found together.
-        Map<String, String> context = MDC.getCopyOfContextMap();
         try {
-            executor.execute(() -> {
-                if (context != null) {
-                    MDC.setContextMap(context);
-                }
-                try {
-                    process(documentId, content);
-                } finally {
-                    MDC.clear();
-                }
-            });
+            executor.execute(() -> process(documentId, content));
         } catch (RejectedExecutionException e) {
             fail(documentId, "UPLOAD_BUSY", "Hệ thống đang xử lý nhiều tài liệu. Hãy thử lại sau ít phút.");
         }

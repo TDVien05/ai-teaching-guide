@@ -1,7 +1,10 @@
 package com.aistudyguide.common.config;
 
+import java.util.Map;
+import org.slf4j.MDC;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
@@ -14,6 +17,21 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @EnableScheduling
 public class BackgroundConfig {
 
+    /** Carries the caller's log context (requestId) to the worker thread, so one request can be followed in the logs. */
+    static final TaskDecorator MDC_TASKS = task -> {
+        Map<String, String> context = MDC.getCopyOfContextMap();
+        return () -> {
+            if (context != null) {
+                MDC.setContextMap(context);
+            }
+            try {
+                task.run();
+            } finally {
+                MDC.clear();
+            }
+        };
+    };
+
     @Bean(name = "chatExecutor", destroyMethod = "shutdown")
     public ThreadPoolTaskExecutor chatExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
@@ -22,6 +40,7 @@ public class BackgroundConfig {
         executor.setQueueCapacity(100);
         executor.setThreadNamePrefix("chat-");
         executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.setTaskDecorator(MDC_TASKS);
         executor.initialize();
         return executor;
     }
@@ -34,6 +53,7 @@ public class BackgroundConfig {
         executor.setQueueCapacity(200);
         executor.setThreadNamePrefix("extract-");
         executor.setWaitForTasksToCompleteOnShutdown(false);
+        executor.setTaskDecorator(MDC_TASKS);
         executor.initialize();
         return executor;
     }
@@ -46,6 +66,7 @@ public class BackgroundConfig {
         executor.setMaxPoolSize(1);
         executor.setQueueCapacity(3);
         executor.setThreadNamePrefix("library-");
+        executor.setTaskDecorator(MDC_TASKS);
         executor.initialize();
         return executor;
     }
@@ -58,6 +79,7 @@ public class BackgroundConfig {
         executor.setMaxPoolSize(1);
         executor.setQueueCapacity(100);
         executor.setThreadNamePrefix("knowledge-");
+        executor.setTaskDecorator(MDC_TASKS);
         executor.initialize();
         return executor;
     }
@@ -69,6 +91,7 @@ public class BackgroundConfig {
         executor.setMaxPoolSize(1);
         executor.setQueueCapacity(10);
         executor.setThreadNamePrefix("embed-");
+        executor.setTaskDecorator(MDC_TASKS);
         executor.initialize();
         return executor;
     }

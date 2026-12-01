@@ -9,11 +9,15 @@ import com.aistudyguide.repo.roadmap.RoadmapRepository;
 import com.aistudyguide.repo.roadmap.RoadmapStepRepository;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RoadmapPersistenceService {
+
+    private static final Logger log = LoggerFactory.getLogger(RoadmapPersistenceService.class);
     private final AssignmentRepository assignments;
     private final RoadmapRepository roadmaps;
     private final RoadmapStepRepository steps;
@@ -43,5 +47,6 @@ public class RoadmapPersistenceService {
         steps.saveAll(roadmapSteps);
         assignment.markRoadmapReady();
         assignments.save(assignment);
+        log.info("Roadmap saved: steps={}", roadmapSteps.size());
     }
 }
