@@ -131,7 +131,9 @@ class ChatKnowledgeIT extends IntegrationTestBase {
         addFileChunk(elsewhere, "Núi Thái Sơn xuất hiện trong tệp của bài khác.");
         UUID step = seedStep(assignment);
 
-        String sent = block(stepChat(session, step, "Em chưa rõ hình ảnh núi Thái Sơn"));
+        JsonNode first = stepChat(session, step, "Em chưa rõ hình ảnh núi Thái Sơn");
+        assertThat(first.path("reasoning").path("enabled").asBoolean(true)).isFalse();
+        String sent = block(first);
         assertThat(sent).contains("tệp của bài đang làm").doesNotContain("tệp của bài khác")
                 // The confirmed prompt is already in the system prompt.
                 .doesNotContain("Phân tích bài ca dao");
@@ -148,6 +150,8 @@ class ChatKnowledgeIT extends IntegrationTestBase {
         MockHttpSession session = registerAndLogin(uniqueUsername("knone"));
 
         JsonNode request = generalChat(session, "Em chưa biết bắt đầu từ đâu");
+
+        assertThat(request.path("reasoning").path("enabled").asBoolean(true)).isFalse();
 
         assertThat(request.path("messages")).hasSize(2);
     }
