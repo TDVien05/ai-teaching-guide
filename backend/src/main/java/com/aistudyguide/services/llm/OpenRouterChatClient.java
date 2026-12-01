@@ -31,6 +31,12 @@ public class OpenRouterChatClient {
                           boolean countsTowardQuota) {
         public static final Options DEFAULT = new Options(null, false, false, true);
 
+        /**
+         * Replies to students: a model that reasons first can spend every output token on it and never reach the
+         * answer.
+         */
+        public static final Options TUTOR_CHAT = new Options(null, true, false, true);
+
         /** Admin document processing: long replies, no student quota (it is limited by pages per document). */
         public static Options longDocumentTask(Duration timeout) {
             return new Options(timeout, true, true, false);

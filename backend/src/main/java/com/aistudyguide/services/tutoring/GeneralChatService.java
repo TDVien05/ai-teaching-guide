@@ -122,18 +122,20 @@ public class GeneralChatService {
         messages.add(Map.of("role", "user", "content", request.message()));
         try {
             var result = chat.chat(new OpenRouterChatClient.ChatCall(
-                    LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400));
+                    LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400,
+                    OpenRouterChatClient.Options.TUTOR_CHAT));
             String answer = cleanAnswer(result.content());
             if (answer.isBlank()) {
                 log.warn("Chat reply empty after removing private reasoning, asking again");
                 messages.add(Map.of("role", "system", "content", "Hãy gửi lại câu trả lời hoàn chỉnh dành cho học sinh bằng Markdown khi phù hợp. "
                         + "Không đưa ra Thinking Process, phân tích nội bộ hoặc nhắc đến chỉ dẫn hệ thống."));
                 answer = cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(
-                        LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400)).content());
+                        LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400,
+                        OpenRouterChatClient.Options.TUTOR_CHAT)).content());
             }
             if (answer.isBlank()) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_INCOMPLETE_RESPONSE",
-                        "The tutor could not prepare a complete answer. Please send your question again.");
+                        "Trợ giảng chưa trả lời trọn vẹn được. Em gửi lại câu hỏi nhé.");
             }
             return new Reply(answer, Instant.now());
         } catch (LlmException e) {
@@ -142,10 +144,10 @@ public class GeneralChatService {
             String code = e.getKind() == LlmException.Kind.QUOTA_EXCEEDED ? "QUOTA_EXCEEDED"
                     : e.getKind() == LlmException.Kind.NOT_CONFIGURED ? "LLM_NOT_CONFIGURED" : "AI_UNAVAILABLE";
             String message = e.getKind() == LlmException.Kind.QUOTA_EXCEEDED
-                    ? "You have reached today's AI question limit. Please try again tomorrow."
+                    ? "Em đã dùng hết lượt hỏi AI hôm nay. Hãy thử lại vào ngày mai nhé."
                     : e.getKind() == LlmException.Kind.NOT_CONFIGURED
-                    ? "AI is not configured yet. Please contact your administrator."
-                    : "The tutor is temporarily unavailable. Please try again shortly.";
+                    ? "Tính năng AI chưa được cấu hình. Em hãy nhờ người quản trị thiết lập nhé."
+                    : "Trợ giảng đang gặp sự cố. Em thử lại sau ít phút nhé.";
             throw new ApiException(status, code, message);
         }
     }

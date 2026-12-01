@@ -94,13 +94,13 @@ public class StepChatWorker {
                     .ifPresent(block -> thread.add(Map.of("role", "user", "content", block)));
             thread.add(Map.of("role", "user", "content", prompt));
             String answer = cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(LlmUsage.Task.GUIDE_STEP, userId,
-                    assignment.getId(), thread, 1600)).content());
+                    assignment.getId(), thread, 1600, OpenRouterChatClient.Options.TUTOR_CHAT)).content());
             if (answer.isBlank()) {
                 log.warn("Step chat reply empty after removing private reasoning, asking again: jobId={}", jobId);
                 thread.add(Map.of("role", "system", "content", "Hãy trả lời lại bằng câu trả lời hoàn chỉnh dành riêng cho học sinh. "
                         + "Không đưa ra Thinking Process, phân tích nội bộ hoặc nhắc đến chỉ dẫn hệ thống. Dùng Markdown nếu phù hợp."));
                 answer = cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(LlmUsage.Task.GUIDE_STEP, userId,
-                        assignment.getId(), thread, 1600)).content());
+                        assignment.getId(), thread, 1600, OpenRouterChatClient.Options.TUTOR_CHAT)).content());
             }
             if (answer.isBlank()) throw new IllegalStateException("No student-facing answer");
             if (answer.length() > 4000) answer = answer.substring(0, 4000);
