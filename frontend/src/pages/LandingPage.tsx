@@ -1,15 +1,9 @@
 import {
   ArrowRight,
-  BarChart3,
   BookOpenCheck,
   ChevronRight,
-  FileUp,
   GraduationCap,
-  LockKeyhole,
-  MessageCircleQuestion,
-  PenOff,
   Quote,
-  Route,
   Sparkles,
 } from 'lucide-react';
 import { ChartColumn, ListChecks as ListChecksIcon, MessageCircleQuestion as MessageCircleQuestionIcon, Minus, Plus } from 'lucide';
@@ -20,6 +14,7 @@ import { ROLE_HOME } from '../app/roles';
 import { MorphingIcon } from '../components/motion/MorphingIcon';
 import { collapseFaq, expandFaq, useLandingMotion, useTabMotion } from '../components/motion/useLandingMotion';
 import { useSmoothScroll } from '../components/motion/useSmoothScroll';
+import { FeatureBento } from '../components/landing/FeatureBento';
 import { TutorIcon } from '../components/TutorIcon';
 import { Wordmark } from '../components/Wordmark';
 import { buttonVariants } from '../components/ui';
@@ -219,15 +214,6 @@ function GradeStrip() {
   );
 }
 
-const FEATURES = [
-  { icon: MessageCircleQuestion, title: 'Câu hỏi gợi mở', text: 'Trợ giảng hỏi lại, gợi ý dần dần để em tự tìm ra ý, thay vì đưa sẵn đáp án.' },
-  { icon: Route, title: 'Lộ trình từng bước', text: 'Mỗi đề bài được chia thành các bước nhỏ. Em làm xong bước này rồi mới sang bước sau.' },
-  { icon: FileUp, title: 'Tải đề bằng ảnh hoặc PDF', text: 'Chụp đề trong sách hoặc tải tệp PDF. Em kiểm tra lại nội dung trước khi bắt đầu.' },
-  { icon: BarChart3, title: 'Thống kê học tập', text: 'Xem số bài đã thêm, số bước em tự hoàn thành, số lần xin gợi ý và số ngày học gần đây.' },
-  { icon: PenOff, title: 'Không viết bài hộ', text: 'Không có đoạn văn hay bài văn mẫu để chép. Trợ giảng chỉ giúp em tự viết.' },
-  { icon: LockKeyhole, title: 'Tôn trọng quyền riêng tư', text: 'Lịch sử trò chuyện chung được lưu trên trình duyệt của em. Xem chi tiết ở trang Quyền riêng tư.' },
-];
-
 function Features() {
   return (
     <Section id="tinh-nang" className="bg-gray-100 py-24 sm:py-32">
@@ -235,17 +221,7 @@ function Features() {
         <SectionHeading eyebrow="Tính năng" title="Mọi thứ em cần để tự học Ngữ văn">
           Từ đọc hiểu đến tập làm văn, trợ giảng đồng hành cùng em ở từng bước, theo đúng nhịp của em.
         </SectionHeading>
-        <ul className="mt-16 grid gap-px overflow-hidden rounded-[28px] border border-hairline bg-[rgb(0_0_0/0.08)] shadow-apple sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map(({ icon: Icon, title, text }) => (
-            <li key={title} data-reveal-item className="group bg-white p-8 transition-colors duration-300 ease-apple hover:bg-gray-50">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-700/10 text-accent-700 transition duration-300 ease-apple group-hover:scale-105 group-hover:bg-accent-700 group-hover:text-white">
-                <Icon aria-hidden className="h-5 w-5" />
-              </span>
-              <h3 className="mt-5 text-[19px] font-semibold tracking-tight text-gray-900">{title}</h3>
-              <p className="mt-2 text-[15px] leading-6 text-gray-600">{text}</p>
-            </li>
-          ))}
-        </ul>
+        <FeatureBento />
       </div>
     </Section>
   );
