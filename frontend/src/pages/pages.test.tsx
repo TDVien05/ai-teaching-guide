@@ -14,6 +14,14 @@ describe('routing & pages', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
+  it('shows the landing page to visitors who open the home page', async () => {
+    mockFetch({ 'GET /api/v1/me': unauthenticated });
+    const { router } = renderRoute('/');
+    expect(await screen.findByRole('heading', { level: 1, name: /Học Ngữ văn/ })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/welcome');
+    expect(screen.getAllByRole('link', { name: 'Bắt đầu học' })[0]).toHaveAttribute('href', '/register');
+  });
+
   it('logs in and shows the dashboard empty state', async () => {
     let loggedIn = false;
     mockFetch({
@@ -58,6 +66,29 @@ describe('routing & pages', () => {
     expect(submit).toBeDisabled();
     await userEvent.click(screen.getByLabelText(/đã đọc thông báo này/));
     expect(submit).toBeEnabled();
+  });
+
+  it('sends a new student to the profile step before the app and lets them in once it is done', async () => {
+    let profile: Record<string, unknown> = { ...user, displayName: 'meocon', grade: null, profileComplete: false };
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(profile),
+      'PATCH /api/v1/me': () => {
+        profile = { ...profile, displayName: 'Mèo Con', grade: 7, profileComplete: true };
+        return jsonResponse(profile);
+      },
+      'GET /api/v1/assignments': () => jsonResponse({ items: [], page: 0, size: 20, totalItems: 0, totalPages: 0 }),
+    });
+    const { router } = renderRoute('/assignments');
+    expect(await screen.findByRole('heading', { name: 'Hoàn thiện hồ sơ của em' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/onboarding');
+    const start = screen.getByRole('button', { name: 'Bắt đầu học' });
+    expect(start).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText('Bút danh'));
+    await userEvent.type(screen.getByLabelText('Bút danh'), 'Mèo Con');
+    await userEvent.click(screen.getByLabelText('Lớp 7'));
+    await userEvent.click(start);
+    expect(await screen.findByRole('heading', { name: 'Hôm nay em muốn học gì?' })).toBeInTheDocument();
   });
 
   it('confirm page shows per-page extraction status, figure info and warnings for uploaded files', async () => {

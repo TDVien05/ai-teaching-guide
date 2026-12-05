@@ -5,13 +5,13 @@ import { cn } from '../../lib/utils';
 
 const ICONS = { error: XCircle, info: Info, success: CheckCircle2, warning: AlertTriangle };
 
-const alertVariants = cva('flex gap-3 rounded-xl border px-4 py-3 text-sm', {
+const alertVariants = cva('flex gap-3 rounded-2xl px-4 py-3 text-sm', {
   variants: {
     tone: {
-      error: 'border-rose-300 bg-rose-50 text-rose-900',
-      info: 'border-sky-300 bg-sky-50 text-sky-900',
-      success: 'border-emerald-300 bg-emerald-50 text-emerald-900',
-      warning: 'border-amber-300 bg-amber-50 text-amber-900',
+      error: 'bg-[#ff3b30]/10 text-[#b3261e]',
+      info: 'bg-accent-700/10 text-accent-900',
+      success: 'bg-[#34c759]/12 text-[#1d7a36]',
+      warning: 'bg-[#ff9500]/12 text-[#8a4b00]',
     },
   },
   defaultVariants: { tone: 'info' },

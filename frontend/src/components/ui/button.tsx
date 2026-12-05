@@ -4,18 +4,19 @@ import { type ButtonHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100',
+  'inline-flex select-none items-center justify-center gap-2 rounded-full text-[15px] font-medium tracking-[-0.01em] transition-all duration-200 ease-apple active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent-700/30 disabled:cursor-not-allowed disabled:active:scale-100',
   {
     variants: {
       variant: {
-        primary: 'bg-gradient-to-b from-teal-700 to-teal-800 text-white shadow-[0_10px_20px_-12px_rgb(15_118_110/0.8)] hover:from-teal-800 hover:to-teal-900 disabled:opacity-50 disabled:shadow-none',
-        secondary: 'border border-teal-900/10 bg-white text-slate-800 shadow-sm hover:bg-teal-50/60 disabled:text-slate-400',
-        danger: 'bg-rose-700 text-white shadow-sm hover:bg-rose-800 disabled:bg-rose-700/50',
-        ghost: 'text-teal-800 hover:bg-teal-50 disabled:text-slate-400',
+        primary: 'bg-accent-700 text-white hover:bg-accent-600 disabled:opacity-40',
+        secondary: 'bg-fill text-gray-900 hover:bg-gray-200 disabled:text-gray-400',
+        danger: 'bg-[#ff3b30] text-white hover:brightness-95 disabled:opacity-40',
+        ghost: 'text-accent-800 hover:bg-fill disabled:text-gray-400',
+        inverse: 'bg-white text-gray-900 hover:bg-gray-200 disabled:opacity-40',
       },
       size: {
-        default: 'min-h-11 px-4 py-2',
-        sm: 'min-h-8 px-3 py-1 text-xs',
+        default: 'min-h-11 px-5 py-2',
+        sm: 'min-h-8 px-3.5 py-1 text-[13px]',
         icon: 'h-10 w-10',
       },
     },

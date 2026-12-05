@@ -6,7 +6,7 @@ export function NotFoundPage() {
     <EmptyState
       title="Không tìm thấy trang này"
       action={
-        <Link to="/" className="font-semibold text-teal-800 underline">
+        <Link to="/" className="font-semibold text-accent-800 underline">
           Về trang bài tập
         </Link>
       }

@@ -179,7 +179,7 @@ Plain reads (lists, details) are not logged. A few low-value lines (storage read
 | Upload | magic bytes, allowlist, size/page/pixel limits, PDF active content blocking, PDFBox runs no scripts, UUID keys against path traversal, no download endpoint, file names not stored |
 | LLM | student data is marked as DATA in prompts, strict output parsing, injection warnings, `data_collection=deny`, no username/email sent |
 | Data | ownership at the query layer (404 instead of 403), cascade deletion of chunks/vectors/files |
-| Containers | backend runs as non-root, db/backend publish no ports |
+| Containers | the backend's Java process runs as non-root (the entrypoint starts as root only to give the upload directory to `app`, so `docker compose exec backend` opens a root shell unless `--user app` is given), db/backend publish no ports |
 
 ## Known limitations
 

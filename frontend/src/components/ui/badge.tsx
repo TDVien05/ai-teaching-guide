@@ -2,13 +2,13 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { type HTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 
-const badgeVariants = cva('inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium', {
+const badgeVariants = cva('inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium tracking-normal', {
   variants: {
     tone: {
-      slate: 'bg-slate-100 text-slate-700',
-      teal: 'bg-teal-100 text-teal-800',
-      amber: 'bg-amber-100 text-amber-900',
-      emerald: 'bg-emerald-100 text-emerald-800',
+      slate: 'bg-fill text-gray-700',
+      teal: 'bg-accent-700/10 text-accent-800',
+      amber: 'bg-[#ff9500]/12 text-[#8a4b00]',
+      emerald: 'bg-[#34c759]/12 text-[#1d7a36]',
     },
   },
   defaultVariants: { tone: 'slate' },

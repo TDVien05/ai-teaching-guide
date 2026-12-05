@@ -16,8 +16,11 @@ extensions; this app's migration requires both `vector` and `unaccent`.
 
 Create a backend service from the repo with **Root Directory** `/backend`; Railway will detect
 `backend/Dockerfile`. Attach a persistent volume at `/app/uploads` so uploaded originals survive
-deployments. Set the following service variables, using Railway's variable references for the
-`pgvector` service:
+deployments. Railway mounts volumes owned by `root`. The container entrypoint therefore starts as `root`, gives the
+upload directory to the `app` user and then runs Java as `app`; `RAILWAY_RUN_UID` is not needed. If uploads fail with
+`STORAGE_UNAVAILABLE`, look for `File storage failed:` in the backend log (`AccessDeniedException` means the directory
+is not writable) and check the volume's mount path and free space. Set the following service variables, using Railway's
+variable references for the `pgvector` service:
 
 ```text
 DATABASE_URL=jdbc:postgresql://${{pgvector.PGHOST_PRIVATE}}:5432/${{pgvector.PGDATABASE}}

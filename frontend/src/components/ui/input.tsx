@@ -2,7 +2,7 @@ import { type InputHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 
 const inputClass =
-  'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm transition placeholder:text-slate-400 hover:border-teal-400 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-100 aria-[invalid=true]:border-rose-600 disabled:cursor-not-allowed disabled:opacity-50';
+  'min-h-11 w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-base text-gray-900 transition duration-200 ease-apple placeholder:text-gray-400 hover:border-gray-400 focus:border-accent-700 focus:outline-none focus:ring-4 focus:ring-accent-700/15 aria-[invalid=true]:border-[#ff3b30] aria-[invalid=true]:focus:ring-[#ff3b30]/15 disabled:cursor-not-allowed disabled:opacity-50';
 
 function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(inputClass, className)} {...props} />;

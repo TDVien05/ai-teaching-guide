@@ -18,18 +18,18 @@ export function ProgressBar({ done, total }: { done: number; total: number }) {
 
   return (
     <div className="mt-5">
-      <p className="mb-2 text-xs font-medium text-slate-600">
+      <p className="mb-2 text-xs font-medium text-gray-600">
         {done}/{total} bước hoàn thành
       </p>
       <div
-        className="h-2.5 overflow-hidden rounded-full bg-teal-50"
+        className="h-2.5 overflow-hidden rounded-full bg-fill"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
         aria-label="Tiến độ lộ trình"
       >
-        <div ref={ref} className="h-full rounded-full bg-gradient-to-r from-teal-600 to-emerald-400" style={{ width: `${percent}%` }} />
+        <div ref={ref} className="h-full rounded-full bg-accent-700" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );

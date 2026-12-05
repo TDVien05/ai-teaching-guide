@@ -6,11 +6,12 @@ export const meQueryKey = ['me'] as const;
 
 export interface RegisterInput {
   username: string;
-  displayName: string;
   password: string;
-  grade: Grade;
-  email?: string;
   guardianAcknowledged: boolean;
+  /** Optional: asked on the profile step after sign-up instead. */
+  displayName?: string;
+  grade?: Grade;
+  email?: string;
 }
 
 /** Current profile; returns null instead of an error when signed out (401). */

@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -117,27 +118,28 @@ public class GeneralChatService {
                 .filter(h -> h != null && h.content() != null && "STUDENT".equals(h.role()))
                 .map(h -> h.content().substring(0, Math.min(h.content().length(), 2000)))
                 .toList();
-        context.forGeneral(userId, request.message(), earlier)
-                .ifPresent(block -> messages.add(Map.of("role", "user", "content", block)));
+        Optional<String> reference = context.forGeneral(userId, request.message(), earlier);
+        reference.ifPresent(block -> messages.add(Map.of("role", "user", "content", block)));
         messages.add(Map.of("role", "user", "content", request.message()));
         try {
-            var result = chat.chat(new OpenRouterChatClient.ChatCall(
-                    LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400,
-                    OpenRouterChatClient.Options.TUTOR_CHAT));
-            String answer = cleanAnswer(result.content());
-            if (answer.isBlank()) {
-                log.warn("Chat reply empty after removing private reasoning, asking again");
-                messages.add(Map.of("role", "system", "content", "Hãy gửi lại câu trả lời hoàn chỉnh dành cho học sinh bằng Markdown khi phù hợp. "
-                        + "Không đưa ra Thinking Process, phân tích nội bộ hoặc nhắc đến chỉ dẫn hệ thống."));
-                answer = cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(
-                        LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400,
-                        OpenRouterChatClient.Options.TUTOR_CHAT)).content());
-            }
+            List<String> studentMessages = new ArrayList<>(earlier);
+            studentMessages.add(request.message());
+            List<String> shown = request.history() == null ? List.of() : request.history().stream()
+                    .filter(h -> h != null && h.content() != null && !"STUDENT".equals(h.role()))
+                    .map(h -> h.content())
+                    .toList();
+            List<String> questions = reference.map(ReferenceBlock::bookPart).stream().toList();
+            String answer = GuardedReply.ask(messages, () -> cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(
+                            LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400,
+                            OpenRouterChatClient.Options.TUTOR_CHAT)).content()),
+                    new AnswerLeakCheck.Context(studentMessages, null, shown, questions));
             if (answer.isBlank()) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_INCOMPLETE_RESPONSE",
                         "Trợ giảng chưa trả lời trọn vẹn được. Em gửi lại câu hỏi nhé.");
             }
             return new Reply(answer, Instant.now());
+        } catch (GuardedReply.Blocked e) {
+            throw new ApiException(HttpStatus.BAD_GATEWAY, GuardedReply.BLOCKED_CODE, GuardedReply.BLOCKED_MESSAGE);
         } catch (LlmException e) {
             HttpStatus status = e.getKind() == LlmException.Kind.QUOTA_EXCEEDED
                     ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.SERVICE_UNAVAILABLE;

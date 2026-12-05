@@ -41,6 +41,14 @@ public final class FakeOpenRouter implements AutoCloseable {
     private volatile int failBookPageAfter = -1;
     private volatile int failStatus = 402;
 
+    private final java.util.Deque<String> tutorReplies = new java.util.concurrent.ConcurrentLinkedDeque<>();
+
+    /** Plain-text replies for the next tutor chat calls, in order. */
+    public void tutorReplies(String... replies) {
+        tutorReplies.clear();
+        tutorReplies.addAll(List.of(replies));
+    }
+
     public void book(List<String> pages, String extractionReply) {
         bookPages.clear();
         bookPages.addAll(pages);
@@ -98,6 +106,11 @@ public final class FakeOpenRouter implements AutoCloseable {
         }
         if (system.startsWith("LẬP ĐỒ THỊ TRI THỨC")) {
             reply(ex, extraction);
+            return;
+        }
+        boolean tutor = system.startsWith("Bạn là trợ giảng") || system.startsWith("You are a friendly tutor");
+        if (tutor && !tutorReplies.isEmpty()) {
+            reply(ex, tutorReplies.removeFirst());
             return;
         }
         Map<String, Object> content = system.contains("MÔ TẢ HÌNH")

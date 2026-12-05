@@ -36,8 +36,8 @@ export function progressSummary(document: LibraryDocument): string {
 /** Thin bar showing finished tasks. It does not animate. */
 export function ProgressTrack({ done, total, failed = false, label }: { done: number; total: number; failed?: boolean; label: string }) {
   return (
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-      <div className={cn('h-full rounded-full', failed ? 'bg-rose-600' : 'bg-teal-600')} style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-gray-200">
+      <div className={cn('h-full rounded-full', failed ? 'bg-rose-600' : 'bg-accent-600')} style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
     </div>
   );
 }
@@ -47,7 +47,7 @@ export function GraphResult({ document }: { document: LibraryDocument }) {
   if (!document.graph) return null;
   const { lessons, texts, exercises, dropped } = document.graph;
   return (
-    <p className="text-sm text-slate-700">
+    <p className="text-sm text-gray-700">
       Đồ thị tri thức: {lessons} bài học, {texts} văn bản, {exercises} bài tập.
       {dropped > 0 && ` Đã bỏ ${dropped} mục hoặc nhãn không đối chiếu được với trang sách.`}
     </p>
@@ -64,16 +64,16 @@ export function UploadTaskList({ document }: { document: LibraryDocument }) {
         const { Icon, color, text } = {
           done: { Icon: CheckCircle2, color: 'text-emerald-600', text: 'Xong' },
           failed: { Icon: XCircle, color: 'text-rose-600', text: 'Lỗi' },
-          running: { Icon: Loader2, color: 'text-teal-700', text: 'Đang chạy' },
-          waiting: { Icon: Circle, color: 'text-slate-300', text: 'Chờ' },
+          running: { Icon: Loader2, color: 'text-accent-700', text: 'Đang chạy' },
+          waiting: { Icon: Circle, color: 'text-gray-300', text: 'Chờ' },
         }[state];
         return (
           <li key={step} className="flex items-center gap-2.5 text-sm">
             <Icon aria-hidden className={cn('h-4 w-4 shrink-0', color, state === 'running' && 'motion-safe:animate-spin')} />
-            <span className={cn('flex-1', state === 'waiting' ? 'text-slate-500' : 'text-slate-900')}>
+            <span className={cn('flex-1', state === 'waiting' ? 'text-gray-500' : 'text-gray-900')}>
               {index + 1}. {stepLabel(step)}{current && pageProgress(document)}
             </span>
-            <span className="text-xs text-slate-500">{text}</span>
+            <span className="text-xs text-gray-500">{text}</span>
           </li>
         );
       })}

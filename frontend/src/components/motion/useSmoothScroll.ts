@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
+import Lenis, { type LenisOptions } from 'lenis';
 import 'lenis/dist/lenis.css';
 import { useEffect, useRef, type RefObject } from 'react';
 import { prefersReducedMotion } from './reducedMotion';
@@ -19,6 +19,8 @@ export function useSmoothScroll(
   wrapperRef: RefObject<HTMLElement | null>,
   contentRef: RefObject<HTMLElement | null>,
   routeKey: string,
+  /** Extra Lenis settings, e.g. `anchors` on the landing page. Keep the object stable (module constant). */
+  options?: Partial<LenisOptions>,
 ) {
   const lenisRef = useRef<Lenis | null>(null);
 
@@ -33,6 +35,7 @@ export function useSmoothScroll(
       // Text areas, tables and code blocks inside the page keep their own scrolling.
       allowNestedScroll: true,
       autoRaf: false,
+      ...options,
     });
     lenisRef.current = lenis;
 
@@ -48,7 +51,7 @@ export function useSmoothScroll(
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [mode, wrapperRef, contentRef]);
+  }, [mode, wrapperRef, contentRef, options]);
 
   // A new page starts at the top. Without this, <main> keeps the previous page's scroll position.
   useEffect(() => {

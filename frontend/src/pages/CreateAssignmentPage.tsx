@@ -90,8 +90,8 @@ export function CreateAssignmentPage() {
               ))}
             </SelectField>
             <div className="flex flex-col justify-end gap-1">
-              <span className="text-sm font-medium text-slate-800">Môn học</span>
-              <p className="flex min-h-11 items-center text-sm font-semibold text-teal-800">{SUBJECT}</p>
+              <span className="text-sm font-medium text-gray-800">Môn học</span>
+              <p className="flex min-h-11 items-center text-sm font-semibold text-accent-800">{SUBJECT}</p>
             </div>
           </div>
           <TextField
@@ -104,7 +104,7 @@ export function CreateAssignmentPage() {
           />
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-slate-800">Cách nhập đề</legend>
+            <legend className="text-sm font-medium text-gray-800">Cách nhập đề</legend>
             <label className="flex items-center gap-2 text-sm">
               <input type="radio" name="inputType" checked={mode === 'TEXT'} onChange={() => setMode('TEXT')} /> Gõ đề bài
             </label>
@@ -126,7 +126,7 @@ export function CreateAssignmentPage() {
             />
           ) : (
             <div className="flex flex-col gap-2">
-              <label htmlFor="files" className="text-sm font-medium text-slate-800">
+              <label htmlFor="files" className="text-sm font-medium text-gray-800">
                 Tệp đề bài
               </label>
               <input
@@ -135,15 +135,15 @@ export function CreateAssignmentPage() {
                 multiple
                 accept={ACCEPTED_FILE_TYPES}
                 onChange={(e) => pickFiles(e.target.files)}
-                className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:font-semibold file:text-teal-800"
+                className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-accent-50 file:px-3 file:py-2 file:font-semibold file:text-accent-800"
                 aria-describedby="files-hint"
               />
-              <p id="files-hint" className="text-xs text-slate-600">
+              <p id="files-hint" className="text-xs text-gray-600">
                 Ảnh JPG/PNG/WEBP hoặc PDF, tối đa {MAX_FILES} tệp, mỗi tệp ≤ {MAX_FILE_MB} MB. PDF scan và trang có hình vẽ
                 sẽ được AI đọc và mô tả hình để em kiểm tra lại. Em nhớ che tên, lớp, trường trước khi chụp nhé.
               </p>
               {files.length > 0 && (
-                <ul className="text-xs text-slate-700">
+                <ul className="text-xs text-gray-700">
                   {files.map((f) => (
                     <li key={f.name}>• {f.name}</li>
                   ))}

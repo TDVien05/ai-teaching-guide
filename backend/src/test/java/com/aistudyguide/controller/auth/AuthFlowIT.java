@@ -1,6 +1,7 @@
 package com.aistudyguide.controller.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,6 +40,7 @@ class AuthFlowIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.username").value(username))
                 .andExpect(jsonPath("$.displayName").value("Mèo Con"))
                 .andExpect(jsonPath("$.grade").value(7))
+                .andExpect(jsonPath("$.profileComplete").value(true))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
 
         User user = users.findByUsernameIgnoreCase(username).orElseThrow();
@@ -46,6 +48,29 @@ class AuthFlowIT extends IntegrationTestBase {
         assertThat(consents.findByUserId(user.getId()))
                 .hasSize(2)
                 .allSatisfy(c -> assertThat(c.getVerifiedAt()).isNull());
+    }
+
+    @Test
+    void registerWithOnlyCredentialsLeavesTheProfileToCompleteAfterSignIn() throws Exception {
+        String username = uniqueUsername("nhanh");
+        MvcResult result = mvc.perform(post("/api/v1/auth/register").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"%s","password":"matkhau-an-toan","guardianAcknowledged":true}
+                                """.formatted(username)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.displayName").value(username))
+                .andExpect(jsonPath("$.grade").value(nullValue()))
+                .andExpect(jsonPath("$.profileComplete").value(false))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+
+        mvc.perform(patch("/api/v1/me").with(csrf()).session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"displayName\":\"Sóc Nâu\",\"grade\":8}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.grade").value(8))
+                .andExpect(jsonPath("$.profileComplete").value(true));
     }
 
     @Test
