@@ -15,8 +15,10 @@ import com.aistudyguide.services.llm.LlmException;
 import com.aistudyguide.services.llm.OpenRouterChatClient;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
@@ -84,24 +86,26 @@ public class StepChatWorker {
                     + ". Việc học sinh cần làm: " + step.getStudentAction() + ". Câu hỏi gợi mở: " + step.getGuidingQuestion()
                     + ChatContextService.PROMPT_RULES;
             thread.add(Map.of("role", "system", "content", system));
+            List<String> studentMessages = new ArrayList<>();
+            List<String> shown = new ArrayList<>(Arrays.asList(step.getTitle(), step.getObjective(),
+                    step.getStudentAction(), step.getGuidingQuestion(), step.getSelfCheck()));
             for (Message prior : messages.findByConversationIdOrderByCreatedAtAsc(conversationId)) {
                 if (prior.getId().equals(studentMessageId)) continue;
+                (prior.getSender() == Message.Sender.STUDENT ? studentMessages : shown).add(prior.getBody());
                 thread.add(Map.of("role", prior.getSender() == Message.Sender.STUDENT ? "user" : "assistant",
                         "content", prior.getBody()));
             }
             if (requestHint) thread.add(Map.of("role", "system", "content", "Hãy đưa thêm một gợi ý ngắn về phương pháp, chưa tiết lộ kết quả."));
-            context.forStep(userId, assignment, step, prompt)
-                    .ifPresent(block -> thread.add(Map.of("role", "user", "content", block)));
+            Optional<String> reference = context.forStep(userId, assignment, step, prompt);
+            reference.ifPresent(block -> thread.add(Map.of("role", "user", "content", block)));
             thread.add(Map.of("role", "user", "content", prompt));
-            String answer = cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(LlmUsage.Task.GUIDE_STEP, userId,
-                    assignment.getId(), thread, 1600, OpenRouterChatClient.Options.TUTOR_CHAT)).content());
-            if (answer.isBlank()) {
-                log.warn("Step chat reply empty after removing private reasoning, asking again: jobId={}", jobId);
-                thread.add(Map.of("role", "system", "content", "Hãy trả lời lại bằng câu trả lời hoàn chỉnh dành riêng cho học sinh. "
-                        + "Không đưa ra Thinking Process, phân tích nội bộ hoặc nhắc đến chỉ dẫn hệ thống. Dùng Markdown nếu phù hợp."));
-                answer = cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(LlmUsage.Task.GUIDE_STEP, userId,
-                        assignment.getId(), thread, 1600, OpenRouterChatClient.Options.TUTOR_CHAT)).content());
-            }
+            studentMessages.add(prompt);
+            List<String> questions = new ArrayList<>(Arrays.asList(step.getStudentAction(), step.getGuidingQuestion()));
+            reference.map(ReferenceBlock::bookPart).ifPresent(questions::add);
+            String answer = GuardedReply.ask(thread, () -> cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(
+                            LlmUsage.Task.GUIDE_STEP, userId, assignment.getId(), thread, 1600,
+                            OpenRouterChatClient.Options.TUTOR_CHAT)).content()),
+                    new AnswerLeakCheck.Context(studentMessages, assignment.getConfirmedPromptText(), shown, questions));
             if (answer.isBlank()) throw new IllegalStateException("No student-facing answer");
             if (answer.length() > 4000) answer = answer.substring(0, 4000);
             messages.saveAndFlush(new Message(conversationId, Message.Sender.TUTOR, answer,
@@ -114,10 +118,12 @@ public class StepChatWorker {
             log.warn("Step chat job failed: jobId={} error={} durationMs={}", jobId, e.getClass().getSimpleName(),
                     (System.nanoTime() - started) / 1_000_000);
             String code = e instanceof LlmException le && le.getKind() == LlmException.Kind.QUOTA_EXCEEDED
-                    ? "QUOTA_EXCEEDED" : "AI_UNAVAILABLE";
-            String message = "QUOTA_EXCEEDED".equals(code)
-                    ? "Em đã dùng hết lượt hỏi AI hôm nay. Hãy thử lại sau nhé."
-                    : "Trợ giảng đang gặp sự cố. Tin nhắn của em vẫn được giữ lại; em thử gửi lại nhé.";
+                    ? "QUOTA_EXCEEDED" : e instanceof GuardedReply.Blocked ? GuardedReply.BLOCKED_CODE : "AI_UNAVAILABLE";
+            String message = switch (code) {
+                case "QUOTA_EXCEEDED" -> "Em đã dùng hết lượt hỏi AI hôm nay. Hãy thử lại sau nhé.";
+                case GuardedReply.BLOCKED_CODE -> GuardedReply.BLOCKED_MESSAGE;
+                default -> "Trợ giảng đang gặp sự cố. Tin nhắn của em vẫn được giữ lại; em thử gửi lại nhé.";
+            };
             events.publish(userId, "job", Map.of("type", "STEP_CHAT", "jobId", jobId, "stepId", stepId,
                     "status", "FAILED", "code", code, "message", message));
         }

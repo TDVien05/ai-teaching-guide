@@ -1,4 +1,7 @@
+import { Circle, CircleCheck } from 'lucide';
 import { ArrowLeft } from 'lucide-react';
+import { useMessageEnter } from '../components/motion/gsapMotion';
+import { MorphingIcon } from '../components/motion/MorphingIcon';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { QueryError } from '../components/QueryError';
@@ -15,11 +18,11 @@ import { formatDateTime } from '../lib/format';
 function MessageBubble({ message }: { message: ChatMessage }) {
   const mine = message.sender === 'STUDENT';
   return (
-    <li className={`message-in flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${mine ? 'bg-gradient-to-br from-teal-600 to-emerald-700 text-white' : 'border border-teal-900/10 bg-white text-slate-900'}`}>
+    <li data-message data-mine={mine} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+      <div className={`max-w-[85%] rounded-[22px] px-4 py-2.5 text-[15px] ${mine ? 'rounded-br-md bg-accent-700 text-white' : 'rounded-bl-md bg-white text-gray-900 shadow-apple'}`}>
         {/* Always render as plain text; never render HTML from the AI or the student. */}
         {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
-        <p className={`mt-1 text-[11px] ${mine ? 'text-teal-100' : 'text-slate-500'}`}>
+        <p className={`mt-1 text-[11px] ${mine ? 'text-accent-100' : 'text-gray-500'}`}>
           {mine ? 'Em' : 'Trợ giảng'} · {formatDateTime(message.createdAt)}
         </p>
       </div>
@@ -31,6 +34,8 @@ export function StepPage() {
   const { id = '', stepId = '' } = useParams();
   const assignment = useAssignment(id);
   const messages = useStepMessages(stepId);
+  const messageListRef = useRef<HTMLUListElement>(null);
+  useMessageEnter(messageListRef, stepId, messages.data?.items.length ?? 0);
   const send = useSendMessage(stepId);
   const progress = useUpdateStepProgress(id);
   const feedback = useSendFeedback();
@@ -64,7 +69,7 @@ export function StepPage() {
       <EmptyState
         title="Không tìm thấy bước này"
         action={
-          <Link to={`/assignments/${id}`} className="font-semibold text-teal-800 underline">
+          <Link to={`/assignments/${id}`} className="font-semibold text-accent-800 underline">
             Quay lại lộ trình
           </Link>
         }
@@ -86,33 +91,33 @@ export function StepPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <Link to={`/assignments/${id}`} className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-teal-800 hover:underline">
+      <Link to={`/assignments/${id}`} className="inline-flex min-h-11 items-center gap-2 self-start text-sm font-semibold text-accent-800 hover:underline">
         <ArrowLeft aria-hidden className="h-4 w-4" /> Quay lại lộ trình
       </Link>
 
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h1 className="text-xl font-bold">
+          <h1 className="text-xl font-semibold">
             Bước {step.order}: {step.title}
           </h1>
           <StepStatusBadge status={step.status} />
         </div>
         <dl className="mt-4 grid gap-3 text-sm">
           <div>
-            <dt className="font-semibold text-slate-800">Mục tiêu</dt>
-            <dd className="text-slate-700">{step.objective}</dd>
+            <dt className="font-semibold text-gray-800">Mục tiêu</dt>
+            <dd className="text-gray-700">{step.objective}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-slate-800">Việc em cần làm</dt>
-            <dd className="text-slate-700">{step.studentAction}</dd>
+            <dt className="font-semibold text-gray-800">Việc em cần làm</dt>
+            <dd className="text-gray-700">{step.studentAction}</dd>
           </div>
-          <div className="rounded-xl border-l-4 border-teal-600 bg-teal-50 p-4">
-            <dt className="font-semibold text-teal-900">Câu hỏi gợi mở</dt>
-            <dd className="text-teal-900">{step.guidingQuestion}</dd>
+          <div className="rounded-2xl bg-accent-700/[0.07] p-4">
+            <dt className="font-semibold text-accent-900">Câu hỏi gợi mở</dt>
+            <dd className="text-accent-900">{step.guidingQuestion}</dd>
           </div>
           <div>
-            <dt className="font-semibold text-slate-800">Tự kiểm tra</dt>
-            <dd className="text-slate-700">{step.selfCheck}</dd>
+            <dt className="font-semibold text-gray-800">Tự kiểm tra</dt>
+            <dd className="text-gray-700">{step.selfCheck}</dd>
           </div>
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -121,6 +126,7 @@ export function StepPage() {
             loading={progress.isPending}
             onClick={() => progress.mutate({ stepId, status: completed ? 'IN_PROGRESS' : 'COMPLETED_BY_STUDENT' })}
           >
+            {!progress.isPending && <MorphingIcon icon={completed ? CircleCheck : Circle} size={18} />}
             {completed ? 'Đánh dấu là chưa xong' : 'Em đã hoàn thành bước này'}
           </Button>
           {step.status === 'NOT_STARTED' && (
@@ -138,16 +144,16 @@ export function StepPage() {
 
       <Card>
         <h2 className="text-lg font-semibold">Hỏi trợ giảng</h2>
-        <p className="mt-1 text-xs text-slate-600">Trợ giảng sẽ gợi ý cách làm, không đưa đáp án.</p>
+        <p className="mt-1 text-xs text-gray-600">Trợ giảng sẽ gợi ý cách làm, không đưa đáp án.</p>
         <div className="mt-4" aria-live="polite">
           {messages.isPending ? (
             <LoadingBlock label="Đang tải hội thoại..." />
           ) : messages.isError ? (
             <QueryError error={messages.error} onRetry={() => messages.refetch()} />
           ) : messages.data.items.length === 0 ? (
-            <p className="text-sm text-slate-600">Chưa có tin nhắn nào cho bước này.</p>
+            <p className="text-sm text-gray-600">Chưa có tin nhắn nào cho bước này.</p>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul ref={messageListRef} className="flex flex-col gap-2">
               {messages.data.items.map((m) => (
                 <MessageBubble key={m.id} message={m} />
               ))}
@@ -165,7 +171,7 @@ export function StepPage() {
             onChange={(e) => setDraft(e.target.value)}
           />
           {(send.isError || jobError) && <Alert tone="error">{jobError || errorMessage(send.error)}</Alert>}
-          {pendingJobId && <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-slate-500"><Spinner small /> Trợ giảng đang suy nghĩ và soạn câu trả lời. Em có thể chuyển tab, câu trả lời sẽ tự cập nhật khi xong.</p>}
+          {pendingJobId && <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-gray-500"><Spinner small /> Trợ giảng đang suy nghĩ và soạn câu trả lời. Em có thể chuyển tab, câu trả lời sẽ tự cập nhật khi xong.</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={send.isPending} disabled={!draft.trim() || Boolean(pendingJobId)}>
               Gửi
@@ -198,7 +204,7 @@ export function StepPage() {
         ) : (
           <button
             type="button"
-            className="text-xs text-slate-600 underline"
+            className="text-xs text-gray-600 underline"
             disabled={feedback.isPending}
             onClick={() => feedback.mutate({ category: 'ANSWER_LEAK', assignmentId: id, stepId })}
           >

@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { QueryError } from '../components/QueryError';
@@ -34,11 +35,11 @@ export function RoadmapPage() {
 
       <Card>
         <details>
-          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Xem đề bài</summary>
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+          <summary className="cursor-pointer text-sm font-semibold text-gray-800">Xem đề bài</summary>
+          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-gray-800">
             {a.confirmedPromptText ?? a.draftPromptText}
           </p>
-          <Link to={`/assignments/${a.id}/confirm`} className="mt-3 inline-block text-sm font-semibold text-teal-800 underline">
+          <Link to={`/assignments/${a.id}/confirm`} className="mt-3 inline-block text-sm font-semibold text-accent-800 underline">
             Sửa đề bài
           </Link>
         </details>
@@ -56,7 +57,7 @@ export function RoadmapPage() {
       {roadmap ? (
         <Card>
           <h2 className="text-lg font-semibold">Mục tiêu</h2>
-          <p className="mt-1 text-slate-700">{roadmap.learningGoal}</p>
+          <p className="mt-1 text-gray-700">{roadmap.learningGoal}</p>
           <ProgressBar
             done={roadmap.steps.filter((s) => s.status === 'COMPLETED_BY_STUDENT').length}
             total={roadmap.steps.length}
@@ -66,24 +67,24 @@ export function RoadmapPage() {
             {roadmap.steps.map((s, index) => (
               <li key={s.id} className="relative">
                 {index < roadmap.steps.length - 1 && (
-                  <span aria-hidden className="absolute -bottom-3 left-[1.6rem] top-12 w-0.5 bg-teal-900/10" />
+                  <span aria-hidden className="absolute -bottom-3 left-[1.6rem] top-12 w-0.5 bg-accent-900/10" />
                 )}
                 <Reveal index={index}>
                 <Link
                   to={`/assignments/${a.id}/steps/${s.id}`}
-                  className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md"
+                  className="flex items-start gap-3 rounded-2xl border border-hairline bg-white p-3 transition duration-300 ease-apple hover:-translate-y-0.5 hover:shadow-apple-lg"
                 >
                   <span
                     aria-hidden
-                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-                      s.status === 'COMPLETED_BY_STUDENT' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'
+                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                      s.status === 'COMPLETED_BY_STUDENT' ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700'
                     }`}
                   >
-                    {s.status === 'COMPLETED_BY_STUDENT' ? '✓' : s.order}
+                    {s.status === 'COMPLETED_BY_STUDENT' ? <Check className="h-4 w-4" strokeWidth={2.5} /> : s.order}
                   </span>
                   <span className="flex-1">
-                    <span className="block font-medium text-slate-900">{s.title}</span>
-                    <span className="block text-sm text-slate-600">{s.objective}</span>
+                    <span className="block font-medium text-gray-900">{s.title}</span>
+                    <span className="block text-sm text-gray-600">{s.objective}</span>
                   </span>
                   <StepStatusBadge status={s.status} />
                 </Link>
@@ -91,7 +92,7 @@ export function RoadmapPage() {
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-gray-500">
             “Em đã hoàn thành” là do em tự đánh dấu, không phải AI chấm đúng/sai.
           </p>
         </Card>
@@ -129,7 +130,7 @@ export function RoadmapPage() {
       <Card className="border-rose-200">
         {confirmDelete ? (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-slate-800">
+            <p className="text-sm text-gray-800">
               Xoá bài này sẽ xoá cả lộ trình, tiến độ và tin nhắn liên quan. Không thể khôi phục.
             </p>
             {deleteAssignment.isError && <Alert tone="error">{errorMessage(deleteAssignment.error)}</Alert>}

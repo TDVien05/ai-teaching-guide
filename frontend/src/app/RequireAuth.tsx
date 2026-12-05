@@ -11,8 +11,13 @@ export function RequireAuth({ role }: { role: Role }) {
   const location = useLocation();
   if (me.isPending) return <LoadingBlock />;
   if (me.isError) return <QueryError error={me.error} onRetry={() => me.refetch()} />;
-  if (!me.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // Visitors who open the home page see the landing page; deeper links go straight to sign-in.
+  if (!me.data) return location.pathname === '/' ? <Navigate to="/welcome" replace /> : <Navigate to="/login" replace state={{ from: location.pathname }} />;
   if (me.data.role !== role) return <Navigate to={ROLE_HOME[me.data.role]} replace />;
+  // An incomplete profile must be finished before anything else; a complete one has no use for the profile step.
+  const onOnboarding = location.pathname === '/onboarding';
+  if (me.data.profileComplete === false && !onOnboarding) return <Navigate to="/onboarding" replace />;
+  if (me.data.profileComplete !== false && onOnboarding) return <Navigate to={ROLE_HOME[me.data.role]} replace />;
   return <Outlet />;
 }
 

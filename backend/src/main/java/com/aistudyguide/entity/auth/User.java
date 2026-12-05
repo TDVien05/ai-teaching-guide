@@ -38,7 +38,7 @@ public class User {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    /** Required for students, empty for admins. */
+    /** Empty for admins, and for students until they finish the profile step after registering. */
     @Column
     private Integer grade;
 
@@ -61,7 +61,7 @@ public class User {
     protected User() {
     }
 
-    public User(String username, String displayName, String email, String passwordHash, int grade) {
+    public User(String username, String displayName, String email, String passwordHash, Integer grade) {
         this.username = username;
         this.displayName = displayName;
         this.email = email;

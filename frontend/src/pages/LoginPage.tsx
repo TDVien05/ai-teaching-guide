@@ -24,8 +24,8 @@ export function LoginPage() {
 
   return (
     <AuthShell>
-      <h1 className="mb-2 text-2xl font-bold">Đăng nhập</h1>
-      <p className="mb-6 text-sm text-slate-600">Chào em! Đăng nhập để tiếp tục các bài Ngữ văn của mình nhé.</p>
+      <h1 className="mb-2 text-2xl font-semibold">Đăng nhập</h1>
+      <p className="mb-6 text-sm text-gray-600">Chào em! Đăng nhập để tiếp tục các bài Ngữ văn của mình nhé.</p>
       <Card>
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           <TextField
@@ -51,9 +51,9 @@ export function LoginPage() {
           </Button>
         </form>
       </Card>
-      <p className="mt-4 text-center text-sm text-slate-700">
+      <p className="mt-4 text-center text-sm text-gray-700">
         Chưa có tài khoản?{' '}
-        <Link to="/register" className="font-semibold text-teal-800 underline">
+        <Link to="/register" className="font-semibold text-accent-800 underline">
           Tạo tài khoản
         </Link>
       </p>

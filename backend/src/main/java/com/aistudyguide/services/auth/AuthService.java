@@ -67,7 +67,8 @@ public class AuthService {
             throw ApiException.conflict("EMAIL_UNAVAILABLE", "Không thể dùng email này. Em có thể bỏ trống email.");
         }
 
-        User user = users.save(new User(username, request.displayName().trim(), email,
+        String displayName = StringUtils.hasText(request.displayName()) ? request.displayName().trim() : username;
+        User user = users.save(new User(username, displayName, email,
                 passwordEncoder.encode(request.password()), request.grade()));
         consents.save(new ConsentRecord(user.getId(), ConsentRecord.TYPE_GUARDIAN_AWARE, ConsentRecord.CURRENT_VERSION));
         consents.save(new ConsentRecord(user.getId(), ConsentRecord.TYPE_THIRD_PARTY_AI, ConsentRecord.CURRENT_VERSION));

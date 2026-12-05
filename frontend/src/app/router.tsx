@@ -5,8 +5,10 @@ import { ConfirmPromptPage } from '../pages/ConfirmPromptPage';
 import { AssignmentsPage } from '../pages/AssignmentsPage';
 import { CreateAssignmentPage } from '../pages/CreateAssignmentPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { OnboardingPage } from '../pages/OnboardingPage';
 import { PrivacyPage } from '../pages/PrivacyPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { RoadmapPage } from '../pages/RoadmapPage';
@@ -17,6 +19,10 @@ import { Layout } from './Layout';
 import { RedirectIfAuthenticated, RequireAuth } from './RequireAuth';
 
 export const routes = [
+  // Public landing page with its own navigation bar and footer, outside the app layout.
+  { path: '/welcome', element: <LandingPage /> },
+  // Profile step right after sign-up, full screen and outside the app layout.
+  { path: '/onboarding', element: <RequireAuth role="STUDENT" />, children: [{ index: true, element: <OnboardingPage /> }] },
   {
     path: '/admin',
     element: <RequireAuth role="ADMIN" />,

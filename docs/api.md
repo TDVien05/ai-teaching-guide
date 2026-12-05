@@ -98,22 +98,22 @@ Container health: `GET /actuator/health/readiness` (Docker network only; Nginx r
 ```json
 {
   "username": "meo_con",
-  "displayName": "Mèo Con",
   "password": "matkhau-an-toan",
-  "grade": 7,
-  "email": null,
   "guardianAcknowledged": true
 }
 ```
 
-- `username`: 3–32 characters `[A-Za-z0-9_.]`, case-insensitive. `displayName`: a nickname, ≤ 50 characters. `password`: 8–72 characters (≤ 72 UTF-8 bytes). `grade`: 6–9. `email`: optional.
+- `username`: 3–32 characters `[A-Za-z0-9_.]`, case-insensitive. `password`: 8–72 characters (≤ 72 UTF-8 bytes).
+- Optional: `displayName` (a nickname, ≤ 50 characters; defaults to the username), `grade` (6–9), `email`. The web app sends only the three fields above and asks for the nickname and grade right after sign-up (`PATCH /me`), because a student without a grade gets `profileComplete: false`.
 - `guardianAcknowledged` must be `true`. The server writes 2 `consent_records` (`GUARDIAN_AWARE_UNVERIFIED`, `THIRD_PARTY_AI_PROCESSING_NOTICE`, version `2026-10-draft`) with `verified_at = NULL`. **This is a placeholder, not a verified consent mechanism.**
 
 `User`:
 
 ```json
-{ "id": "uuid", "username": "meo_con", "displayName": "Mèo Con", "role": "STUDENT", "grade": 7, "hasEmail": false, "createdAt": "2026-10-19T04:00:00Z" }
+{ "id": "uuid", "username": "meo_con", "displayName": "Mèo Con", "role": "STUDENT", "grade": 7, "hasEmail": false, "createdAt": "2026-10-19T04:00:00Z", "profileComplete": true }
 ```
+
+- `profileComplete` is `false` for a student with no `grade` yet. The frontend then sends them to `/onboarding` before any other page.
 
 `GET /me/statistics`:
 

@@ -96,7 +96,7 @@ export function ConfirmPromptPage() {
               />
               {canAddFiles && (
                 <div>
-                  <label htmlFor="more-files" className="text-sm font-medium text-slate-800">
+                  <label htmlFor="more-files" className="text-sm font-medium text-gray-800">
                     Thêm tệp
                   </label>
                   <input
@@ -161,8 +161,8 @@ export function ConfirmPromptPage() {
               ))}
             </SelectField>
             <div className="flex flex-col justify-end gap-1">
-              <span className="text-sm font-medium text-slate-800">Môn học</span>
-              <p className="flex min-h-11 items-center text-sm font-semibold text-teal-800">{SUBJECT}</p>
+              <span className="text-sm font-medium text-gray-800">Môn học</span>
+              <p className="flex min-h-11 items-center text-sm font-semibold text-accent-800">{SUBJECT}</p>
             </div>
           </div>
           {confirm.isError && <Alert tone="error">{errorMessage(confirm.error)}</Alert>}

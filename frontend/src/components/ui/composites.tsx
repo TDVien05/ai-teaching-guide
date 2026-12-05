@@ -23,12 +23,12 @@ function FieldShell({ label, hint, error, children }: FieldShellProps) {
       <Label htmlFor={id}>{label}</Label>
       {children({ id, describedBy })}
       {hint && (
-        <p id={hintId} className="text-xs text-slate-600">
+        <p id={hintId} className="text-xs text-gray-500">
           {hint}
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-sm text-rose-700">
+        <p id={errorId} className="text-[13px] text-[#d70015]">
           {error}
         </p>
       )}
@@ -83,7 +83,7 @@ export function SelectField({
 
 export function LoadingBlock({ label = 'Đang tải...' }: { label?: string }) {
   return (
-    <div className="flex justify-center py-12 text-teal-700">
+    <div className="flex justify-center py-12 text-gray-400">
       <Spinner label={label} />
     </div>
   );
@@ -91,12 +91,12 @@ export function LoadingBlock({ label = 'Đang tải...' }: { label?: string }) {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-dashed border-teal-900/20 bg-white/80 px-6 py-12 text-center">
-      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-teal-700">
+    <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-apple">
+      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-700/10 text-accent-700">
         <BookOpen aria-hidden="true" className="h-7 w-7" />
       </span>
-      <p className="text-base font-semibold text-slate-800">{title}</p>
-      {children && <div className="mt-2 text-sm text-slate-600">{children}</div>}
+      <p className="text-[17px] font-semibold tracking-tight text-gray-900">{title}</p>
+      {children && <div className="mx-auto mt-2 max-w-md text-[15px] leading-6 text-gray-600">{children}</div>}
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>
   );
@@ -104,11 +104,10 @@ export function EmptyState({ title, children, action }: { title: string; childre
 
 export function PageHeader({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <span aria-hidden="true" className="mb-3 block h-1 w-10 rounded-full bg-gradient-to-r from-teal-600 to-amber-400" />
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-        {description && <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>}
+        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-gray-900 sm:text-[34px]">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-[15px] leading-6 text-gray-600">{description}</p>}
       </div>
       {action}
     </div>

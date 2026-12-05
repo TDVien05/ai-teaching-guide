@@ -68,6 +68,12 @@ final class ReferenceBlock {
         return Optional.of(out.append(FOOTER).toString());
     }
 
+    /** The graph section of a rendered block: it says which exercise is being asked about. Empty if there is none. */
+    static String bookPart(String block) {
+        int from = block.indexOf("<sach ");
+        return from < 0 ? "" : block.substring(block.indexOf('\n', from) + 1, block.indexOf("</sach>", from));
+    }
+
     private static void section(StringBuilder out, String tag, boolean ambiguous, List<String> lines) {
         out.append("\n<").append(tag).append(" trang_thai=\"").append(ambiguous ? "mo_ho" : "khop").append("\">\n")
                 .append(String.join("\n", lines))

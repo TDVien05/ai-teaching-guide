@@ -97,20 +97,20 @@ export function SettingsPage() {
       </Card>
       <Card>
         <h2 className="text-lg font-semibold">Quyền riêng tư</h2>
-        <p className="mt-2 text-sm text-slate-700">
+        <p className="mt-2 text-sm text-gray-700">
           Đề bài em xác nhận, tin nhắn và những đoạn liên quan trong bài, tệp của em được gửi tới dịch vụ AI bên thứ ba để tạo
           gợi ý.{' '}
-          <Link to="/privacy" className="font-semibold text-teal-800 underline">
+          <Link to="/privacy" className="font-semibold text-accent-800 underline">
             Đọc thông báo quyền riêng tư
           </Link>
           .
         </p>
         {status.data && (
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-gray-500">
             Trạng thái AI: {status.data.llmConfigured ? 'đã được cấu hình' : 'chưa được cấu hình'}.
           </p>
         )}
-        <p className="mt-2 text-xs text-slate-500">Tính năng xuất dữ liệu sẽ có ở phiên bản sau.</p>
+        <p className="mt-2 text-xs text-gray-500">Tính năng xuất dữ liệu sẽ có ở phiên bản sau.</p>
       </Card>
       <Card className="border-rose-200">
         <h2 className="mb-3 text-lg font-semibold">Xoá tài khoản</h2>

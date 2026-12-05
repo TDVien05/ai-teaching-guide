@@ -44,9 +44,9 @@ export function AttachmentList({
         const figures = a.pages.filter((p) => p.hasFigures).length;
         const vision = a.pages.filter((p) => p.textMethod === 'VISION').length;
         return (
-          <li key={a.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+          <li key={a.id} className="rounded-lg border border-hairline bg-gray-50 p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium text-slate-800">
+              <span className="font-medium text-gray-800">
                 Tệp {i + 1} · {a.mediaType === 'application/pdf' ? `PDF ${a.pageCount ?? ''} trang` : 'Ảnh'} ·{' '}
                 {formatSize(a.sizeBytes)}
               </span>
@@ -56,7 +56,7 @@ export function AttachmentList({
               </span>
             </div>
             {a.pages.length > 0 && (
-              <p className="mt-1 text-xs text-slate-600">
+              <p className="mt-1 text-xs text-gray-600">
                 {a.pages.map((p) => `Trang ${p.pageNumber}: ${PAGE_LABEL[p.kind]}`).join(' · ')}
                 {vision > 0 && ` · AI đã đọc ${vision} trang ảnh`}
                 {figures > 0 && ` · đã mô tả hình ở ${figures} trang`}

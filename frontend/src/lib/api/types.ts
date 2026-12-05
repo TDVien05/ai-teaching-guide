@@ -13,6 +13,8 @@ export interface User {
   grade: Grade | null;
   hasEmail: boolean;
   createdAt: string;
+  /** False for a student who has not chosen a grade yet; they must finish the profile step first. */
+  profileComplete?: boolean;
 }
 
 export type UploadStep =

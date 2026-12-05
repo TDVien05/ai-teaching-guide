@@ -9,13 +9,13 @@ function Tile({ label, value, icon: Icon, index }: { label: string; value: numbe
   return (
     <Reveal index={index} className="h-full">
       <div className="surface h-full p-5">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-700/10 text-accent-700">
           <Icon aria-hidden className="h-5 w-5" />
         </span>
-        <p className="mt-4 text-3xl font-bold tracking-tight text-teal-800">
+        <p className="mt-4 text-3xl font-semibold tracking-tight text-accent-800">
           <CountUp value={value} />
         </p>
-        <p className="mt-1 text-sm text-slate-600">{label}</p>
+        <p className="mt-1 text-sm text-gray-600">{label}</p>
       </div>
     </Reveal>
   );
@@ -43,7 +43,7 @@ export function StatisticsPage() {
             <Tile label="Lần xin gợi ý" value={stats.data.hintsRequested} icon={Lightbulb} index={4} />
             <Tile label="Ngày học (30 ngày qua)" value={stats.data.activeDaysLast30} icon={CalendarDays} index={5} />
           </div>
-          <p className="text-xs text-slate-600">{stats.data.note}</p>
+          <p className="text-xs text-gray-600">{stats.data.note}</p>
         </div>
       )}
     </div>
