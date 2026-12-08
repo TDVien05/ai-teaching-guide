@@ -103,9 +103,15 @@ Processing flow (details in [docs/architecture.md](docs/architecture.md#attachme
 
 Original image/PDF files are deleted automatically after `UPLOAD_RETENTION_DAYS` (default 7). Extracted content, chunks and vectors follow the assignment's lifecycle and are deleted with the assignment or account.
 
+## Teacher workspace and classes
+
+Set `TEACHER_SEED_USERNAME` and `TEACHER_SEED_PASSWORD` (6 to 72 characters) in `.env`, then run `docker compose up -d`. The account is created at startup if it does not exist; changing the password in `.env` later does not reset it. Signing in with it opens `/teacher`, where the teacher creates classes (name and join password) and sees each class's join code and member list. Students join under **Lớp học của em** with the code and the password. A teacher sees only members' display names and join dates, and can remove a member, change the class password or delete the class. Students can leave a class.
+
+From a class's **Bài tập** page the teacher hands out work (typed, or read from `.txt`, Word, PDF or image files), with an optional deadline, and reads submissions. Students answer under **Bài tập lớp giao**. The marking matrix upload and the AI auto-grading switch are **interface only**: nothing is sent or graded.
+
 ## Admin workspace
 
-Set `ADMIN_SEED_USERNAME` and `ADMIN_SEED_PASSWORD` (12 to 72 characters) in `.env`, then run `docker compose up -d`. The account is created at startup if it does not exist. Signing in with it opens `/admin`, where admins upload, list and delete PDF documents. Students cannot see or open this workspace.
+Set `ADMIN_SEED_USERNAME` and `ADMIN_SEED_PASSWORD` (6 to 72 characters) in `.env`, then run `docker compose up -d`. The account is created at startup if it does not exist. Signing in with it opens `/admin`, where admins upload, list and delete PDF documents. Students cannot see or open this workspace.
 
 - Each upload is processed in the background as listed tasks (receive, check type, safety scan, read PDF, store). The workspace shows `done/total` and the state of every task. The backend logs each task with the document id and duration: `docker compose logs -f backend | grep "Library upload"`.
 - After a file is stored (same safety checks as student uploads), it is built into the **knowledge graph** in a second queue: the AI reads every page (`OPENROUTER_MODEL`, vision), extracts lessons, texts and exercises, and the checked result is written to Neo4j. That is 8 tasks in total, with page progress. Students cannot open or download documents; tutor chat uses graph entries as model input (see **Tutor chat context** below). Documents have no retention period.
@@ -153,6 +159,7 @@ All have defaults in [`.env.example`](.env.example) and [`compose.yaml`](compose
 | `KNOWLEDGE_MAX_PAGES` | `150` | Maximum pages of one document sent to the AI. |
 | `NEO4J_HTTP_PORT` / `NEO4J_BOLT_PORT` | `7474` / `7687` | Local-only Neo4j ports. |
 | `ADMIN_SEED_USERNAME` / `ADMIN_SEED_PASSWORD` | *(empty)* | Admin account to create at startup. Empty creates none. |
+| `TEACHER_SEED_USERNAME` / `TEACHER_SEED_PASSWORD` | *(empty)* | Teacher account to create at startup. Empty creates none. |
 | `DATABASE_PASSWORD` | `local-dev-only-change-me` | PostgreSQL password (shared by `db` and `backend`). |
 | `APP_PORT` | `8080` | Public port on the host. |
 | `SESSION_COOKIE_SECURE` | `false` | `true` behind HTTPS. `false` only for `http://localhost`. |
@@ -250,7 +257,10 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify`,
 | **Admin workspace**: seeded admin account, role-based access, PDF document upload/list/delete (storage only) | ✅ |
 | **Knowledge graph** of admin documents (Neo4j): page reading, verified extraction, resume/retry | ✅ tested with a fake provider and a real Neo4j; one 6-page real-model run |
 | **Tutor chat context**: the student's own passages and knowledge graph entries sent with chat messages | ✅ tested with a fake provider and a real Neo4j, **not** with a real model |
-| Lecturer workspace | ⏳ not started |
+| **Teacher classes**: seeded teacher account, create class, join with code and password, member list, leave, remove member, change password, delete class | ✅ |
+| **Classwork**: hand out, submit before the deadline, read submissions | ✅ AI image reading checked once with a real model, on a printed sample without diacritics |
+| Marking matrix and AI auto grading | ⏳ interface only |
+| Further lecturer features (progress) | ⏳ not started |
 | **Image/PDF upload**: magic bytes, active content blocking, size/page/dimension limits, private storage, background processing | ✅ |
 | **PDFs with figures**: page classification, render + vision transcription of scanned pages, vision description of drawings/diagrams/tables | ✅ (tested with a fake OpenRouter, **not** with a real model) |
 | **Ingest**: `attachment_pages` → `content_chunks` (tsvector + pgvector), embedding backfill, re-embed on model change | ✅ |

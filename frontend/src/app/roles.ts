@@ -4,4 +4,5 @@ import type { Role } from '../lib/api/types';
 export const ROLE_HOME: Record<Role, string> = {
   STUDENT: '/',
   ADMIN: '/admin',
+  TEACHER: '/teacher',
 };

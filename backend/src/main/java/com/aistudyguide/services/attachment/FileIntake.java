@@ -132,6 +132,27 @@ public class FileIntake {
         return new CheckedFile(file, pageCount);
     }
 
+    /**
+     * Word documents are only ever turned into text and never stored: safety scan, then {@link DocxText}. They are not
+     * a {@link FileTypeSniffer.Kind}, so no upload that stores files accepts them.
+     */
+    public String docxText(byte[] content) {
+        scan(new TypedFile(content, new FileTypeSniffer.DetectedType(
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", null)));
+        try {
+            return DocxText.read(content);
+        } catch (DocxText.InvalidDocxException e) {
+            log.info("File rejected: code={} bytes={}", e.getCode(), content.length);
+            throw switch (e.getCode()) {
+                case "FILE_REJECTED" -> unprocessable("FILE_REJECTED",
+                        "Tệp có thành phần không an toàn (ví dụ macro) hoặc quá lớn khi giải nén.");
+                case "UNSUPPORTED_FILE_TYPE" -> new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        "UNSUPPORTED_FILE_TYPE", "Chỉ hỗ trợ tệp Word (.docx), PDF hoặc ảnh JPG, PNG, WEBP.");
+                default -> unprocessable("FILE_CORRUPTED", "Không mở được tệp này. Hãy thử tệp khác.");
+            };
+        }
+    }
+
     /** Must be called inside a transaction. */
     public StoredFile store(CheckedFile checked) {
         TypedFile file = checked.file;

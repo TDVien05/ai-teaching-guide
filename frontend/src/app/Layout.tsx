@@ -1,14 +1,15 @@
-import { BarChart3, Map as MapIcon, Plus, Settings, ShieldCheck, X } from 'lucide-react';
-import { ChevronDown as ChevronDownIcon, ChevronUp as ChevronUpIcon, Menu as MenuIcon, X as XIcon } from 'lucide';
+import { BarChart3, ClipboardList, Map as MapIcon, Plus, Settings, ShieldCheck, Users, X } from 'lucide-react';
+import { Menu as MenuIcon, X as XIcon } from 'lucide';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { MorphingIcon } from '../components/motion/MorphingIcon';
-import { TutorIcon } from '../components/TutorIcon';
-import { Wordmark } from '../components/Wordmark';
-import { animateIn, useSidebarMotion } from '../components/motion/gsapMotion';
+import { SidebarAccount } from '../components/common/SidebarAccount';
+import { TutorIcon } from '../components/common/TutorIcon';
+import { Wordmark } from '../components/common/Wordmark';
+import { useSidebarMotion } from '../components/motion/gsapMotion';
 import { usePageEnter } from '../components/motion/usePageEnter';
 import { useSmoothScroll, type ScrollMode } from '../components/motion/useSmoothScroll';
-import { useLogout, useMe } from '../features/auth/api';
+import { useMe } from '../features/auth/api';
 import { CHAT_HISTORY_EVENT, loadChatStore, saveChatStore, type ChatStore } from '../features/chat/localHistory';
 
 const sideLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -22,6 +23,8 @@ function AppNavigation({ onNavigate }: { onNavigate: () => void }) {
         <NavLink onClick={onNavigate} to="/" end className={sideLinkClass}><TutorIcon className="h-6 w-6" /> Trợ giảng Ngữ văn <span className="ml-auto rounded-full bg-accent-700/10 px-2 py-0.5 text-[10px] font-semibold text-accent-800">Học tập</span></NavLink>
         <NavLink onClick={onNavigate} to="/assignments" className={sideLinkClass}><MapIcon aria-hidden className="h-5 w-5 shrink-0" /> Bài tập &amp; lộ trình</NavLink>
         <NavLink onClick={onNavigate} to="/statistics" className={sideLinkClass}><BarChart3 aria-hidden className="h-5 w-5 shrink-0" /> Thống kê học tập</NavLink>
+        <NavLink onClick={onNavigate} to="/classes" className={sideLinkClass}><Users aria-hidden className="h-5 w-5 shrink-0" /> Lớp học của em</NavLink>
+        <NavLink onClick={onNavigate} to="/classwork" className={sideLinkClass}><ClipboardList aria-hidden className="h-5 w-5 shrink-0" /> Bài tập lớp giao</NavLink>
       </nav>
       <div className="mt-auto border-t border-hairline pt-3">
         <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500">Cài đặt &amp; hỗ trợ</div>
@@ -87,13 +90,10 @@ function ConversationHistory({ userId, onNavigate }: { userId: string; onNavigat
 
 export function Layout() {
   const me = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
   const location = useLocation();
   const user = me.data;
   const isChatHome = location.pathname === '/';
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [accountOpen, setAccountOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollMode: ScrollMode = isChatHome ? 'none' : user ? 'element' : 'window';
@@ -136,28 +136,15 @@ export function Layout() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
         Bỏ qua tới nội dung chính
       </a>
-      <header className="glass z-30 shrink-0 border-b border-hairline">
-        <div className="flex w-full items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2">
-            {user && <button type="button" aria-label={sidebarOpen ? 'Đóng thanh bên' : 'Mở thanh bên'} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)} className="flex h-11 w-11 items-center justify-center rounded-full text-gray-600 transition hover:bg-fill md:hidden"><MorphingIcon icon={sidebarOpen ? XIcon : MenuIcon} size={20} /></button>}
-            <Link to="/" aria-label="AI Study Guide, trang chủ" className="flex min-w-0 items-center gap-2 text-gray-900 sm:gap-3">
-              <TutorIcon className="h-8 w-8 sm:hidden" />
-              <Wordmark className="hidden h-[22px] sm:block" />
-              <span className="hidden border-l border-hairline pl-3 text-xs text-gray-500 lg:block">Học thông minh hơn mỗi ngày</span>
-            </Link>
-          </div>
-          {user && (
-            <details className="group relative shrink-0" onToggle={(event) => { const open = event.currentTarget.open; setAccountOpen(open); if (open) animateIn(event.currentTarget.querySelector('[data-menu]'), 'pop'); }}>
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium text-gray-700 transition duration-200 ease-apple hover:bg-fill [&::-webkit-details-marker]:hidden">
-                <span className="max-w-20 truncate sm:max-w-64">{user.displayName}</span>
-                <MorphingIcon icon={accountOpen ? ChevronUpIcon : ChevronDownIcon} size={16} className="text-gray-400" />
-              </summary>
-              <div data-menu className="glass absolute right-0 top-full z-40 mt-2 w-56 origin-top-right rounded-2xl border border-hairline p-1.5 shadow-apple-lg">
-                <Link to="/settings" onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')} className="block rounded-[10px] px-3 py-2.5 text-sm text-gray-800 hover:bg-accent-700 hover:text-white">Cài đặt hồ sơ</Link>
-                <button type="button" className="block w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-[#ff3b30] hover:bg-[#ff3b30] hover:text-white" onClick={(event) => { event.currentTarget.closest('details')?.removeAttribute('open'); logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) }); }} disabled={logout.isPending}>Đăng xuất</button>
-              </div>
-            </details>
-          )}
+      {/* Signed-in desktop screens have no top bar: the sidebar carries the brand and the account. */}
+      <header className={`glass z-30 shrink-0 border-b border-hairline ${user ? 'md:hidden' : ''}`}>
+        <div className="flex w-full items-center gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
+          {user && <button type="button" aria-label={sidebarOpen ? 'Đóng thanh bên' : 'Mở thanh bên'} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)} className="flex h-11 w-11 items-center justify-center rounded-full text-gray-600 transition hover:bg-fill md:hidden"><MorphingIcon icon={sidebarOpen ? XIcon : MenuIcon} size={20} /></button>}
+          <Link to="/" aria-label="AI Study Guide, trang chủ" className="flex min-w-0 items-center gap-2 text-gray-900 sm:gap-3">
+            <TutorIcon className="h-8 w-8 sm:hidden" />
+            <Wordmark className="hidden h-[22px] sm:block" />
+            <span className="hidden border-l border-hairline pl-3 text-xs text-gray-500 lg:block">Học thông minh hơn mỗi ngày</span>
+          </Link>
         </div>
       </header>
 
@@ -165,11 +152,15 @@ export function Layout() {
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
           {sidebarOpen && <button ref={overlayRef} type="button" aria-label="Đóng thanh bên" className="absolute inset-0 z-10 bg-black/25 backdrop-blur-[2px] md:hidden" onClick={() => setSidebarOpen(false)} />}
           <aside ref={sidebarRef} className={`${sidebarOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'} absolute inset-y-0 left-0 z-20 flex w-72 flex-col overflow-y-auto border-r border-hairline bg-gray-100/90 p-3 backdrop-blur-2xl md:visible md:relative md:translate-x-0`}>
+            <Link to="/" onClick={() => setSidebarOpen(false)} aria-label="AI Study Guide, trang chủ" className="mb-3 hidden shrink-0 px-2 pt-1 text-gray-900 md:block">
+              <Wordmark className="h-[18px]" />
+            </Link>
             <Link to="/?new=1" onClick={() => setSidebarOpen(false)} className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-accent-700 px-4 text-[15px] font-medium text-white transition duration-200 ease-apple hover:bg-accent-600 active:scale-[0.97]">
               <Plus aria-hidden className="h-4 w-4" /> Cuộc trò chuyện mới
             </Link>
             <ConversationHistory userId={user.id} onNavigate={() => setSidebarOpen(false)} />
             <AppNavigation onNavigate={() => setSidebarOpen(false)} />
+            <SidebarAccount className="-mx-3 -mb-3 mt-3 shrink-0" />
           </aside>
           <main ref={mainRef} id="main" className={isChatHome ? 'min-w-0 flex-1 overflow-hidden' : 'app-backdrop min-w-0 flex-1 overflow-y-auto'}>
             {/* One wrapper for Lenis and the page transition. Signed-in pages scroll it, footer included. */}

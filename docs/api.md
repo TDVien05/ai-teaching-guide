@@ -15,7 +15,7 @@ Messages shown to students (`message`, `warnings`, `note` and similar values) ar
 - A successful `POST /auth/login` or `POST /auth/register` sets the `SG_SESSION` cookie (`HttpOnly`, `SameSite=Lax`, `Secure` when `SESSION_COOKIE_SECURE=true`). The session ID is rotated at every login to prevent session fixation.
 - Sessions last 12 hours and are kept in backend memory, so restarting the backend requires logging in again.
 - Every endpoint except `GET /system/status`, `GET /auth/csrf`, `POST /auth/register` and `POST /auth/login` requires authentication.
-- Roles are `STUDENT` and `ADMIN`. `/admin/**` requires `ADMIN`. `/me` and logout work for both. All other authenticated endpoints, including `/me/statistics`, require `STUDENT`. The wrong role gets `403 FORBIDDEN`.
+- Roles are `STUDENT`, `TEACHER` and `ADMIN`. `/admin/**` requires `ADMIN` and `/teacher/**` requires `TEACHER`. `/me` and logout work for all. All other authenticated endpoints, including `/me/statistics`, require `STUDENT`. The wrong role gets `403 FORBIDDEN`.
 
 ### CSRF: required for every write
 
@@ -51,15 +51,15 @@ Every resource (`assignments`, `steps`, `messages`, `feedback`) is queried toget
 
 | HTTP | When | Common `code` values |
 |---|---|---|
-| 400 | Invalid data | `VALIDATION_ERROR`, `BAD_REQUEST`, `PROMPT_REQUIRED`, `UNKNOWN_SUBJECT`, `PASSWORD_TOO_LONG`, `INVALID_IDEMPOTENCY_KEY`, `FILE_REQUIRED`, `EMPTY_FILE`, `UPLOAD_FAILED`, `QUERY_REQUIRED`, `QUERY_TOO_LONG` |
+| 400 | Invalid data | `VALIDATION_ERROR`, `BAD_REQUEST`, `PROMPT_REQUIRED`, `UNKNOWN_SUBJECT`, `PASSWORD_TOO_LONG`, `CLASS_JOIN_FAILED`, `DUE_IN_PAST`, `INVALID_IDEMPOTENCY_KEY`, `FILE_REQUIRED`, `EMPTY_FILE`, `UPLOAD_FAILED`, `QUERY_REQUIRED`, `QUERY_TOO_LONG` |
 | 401 | Not signed in / wrong password | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` |
 | 403 | Forbidden / CSRF / wrong password confirmation | `FORBIDDEN`, `CSRF_INVALID`, `PASSWORD_MISMATCH` |
 | 404 | Not found (or not yours) | `NOT_FOUND` |
-| 409 | State conflict | `USERNAME_TAKEN`, `EMAIL_UNAVAILABLE`, `ROADMAP_ALREADY_CREATED`, `EXTRACTION_IN_PROGRESS`, `ASSIGNMENT_NOT_DRAFT`, `INPUT_TYPE_MISMATCH`, `TOO_MANY_FILES` |
+| 409 | State conflict | `USERNAME_TAKEN`, `EMAIL_UNAVAILABLE`, `ROADMAP_ALREADY_CREATED`, `EXTRACTION_IN_PROGRESS`, `ASSIGNMENT_NOT_DRAFT`, `INPUT_TYPE_MISMATCH`, `TOO_MANY_FILES`, `SUBMISSION_CLOSED` |
 | 413 | Upload limit exceeded (Nginx 12 MB, Spring 10 MB/file) | `PAYLOAD_TOO_LARGE` |
 | 415 | Not JPG/PNG/WEBP/PDF (by magic bytes) | `UNSUPPORTED_FILE_TYPE` |
 | 422 | Prompt not confirmed / file cannot be processed | `INPUT_NEEDS_CONFIRMATION`, `FILE_REJECTED`, `FILE_CORRUPTED`, `PDF_ENCRYPTED`, `PDF_TOO_MANY_PAGES`, `IMAGE_TOO_LARGE`, `IMAGE_TOO_SMALL` |
-| 429 | Too many failed logins | `TOO_MANY_LOGIN_ATTEMPTS` (running out of AI quota while reading files is reported as a warning in `extraction`, not as 429) |
+| 429 | Too many failed logins or class joins | `TOO_MANY_LOGIN_ATTEMPTS`, `TOO_MANY_JOIN_ATTEMPTS` (running out of AI quota while reading files is reported as a warning in `extraction`, not as 429) |
 | 503 | AI not configured / not implemented / storage / backend starting | `LLM_NOT_CONFIGURED`, `LLM_NOT_IMPLEMENTED`, `STORAGE_UNAVAILABLE`, `BACKEND_UNAVAILABLE` |
 
 ### Pagination
@@ -103,7 +103,7 @@ Container health: `GET /actuator/health/readiness` (Docker network only; Nginx r
 }
 ```
 
-- `username`: 3–32 characters `[A-Za-z0-9_.]`, case-insensitive. `password`: 8–72 characters (≤ 72 UTF-8 bytes).
+- `username`: 3–32 characters `[A-Za-z0-9_.]`, case-insensitive. `password`: 6–72 characters (≤ 72 UTF-8 bytes).
 - Optional: `displayName` (a nickname, ≤ 50 characters; defaults to the username), `grade` (6–9), `email`. The web app sends only the three fields above and asks for the nickname and grade right after sign-up (`PATCH /me`), because a student without a grade gets `profileComplete: false`.
 - `guardianAcknowledged` must be `true`. The server writes 2 `consent_records` (`GUARDIAN_AWARE_UNVERIFIED`, `THIRD_PARTY_AI_PROCESSING_NOTICE`, version `2026-10-draft`) with `verified_at = NULL`. **This is a placeholder, not a verified consent mechanism.**
 
@@ -292,6 +292,42 @@ Limits: `LIBRARY_MAX_FILE_MB` (default and maximum 50) and `LIBRARY_MAX_PDF_PAGE
 - Request errors (nothing is saved): `VALIDATION_ERROR`, `EMPTY_FILE`, `PAYLOAD_TOO_LARGE`, `UPLOAD_FAILED`.
 - Processing errors (`errorCode` on a `FAILED` document, no file is kept): `UNSUPPORTED_FILE_TYPE`, `FILE_REJECTED`, `FILE_CORRUPTED`, `PDF_ENCRYPTED`, `PDF_TOO_MANY_PAGES`, `STORAGE_UNAVAILABLE`, `UPLOAD_BUSY` (the queue of one running and three waiting jobs is full), `UPLOAD_INTERRUPTED` (backend restarted or the job stalled for 10 minutes), `INTERNAL_ERROR`.
 - Graph errors (the file stays stored and can be retried): `KNOWLEDGE_TOO_MANY_PAGES`, `VISION_NOT_SUPPORTED`, `NO_LESSON_FOUND`, `NO_EXERCISE_FOUND`, `GRAPH_UNAVAILABLE`, `AI_<kind>` (for example `AI_AUTH_ERROR`, `AI_INSUFFICIENT_CREDITS`), `FILE_CORRUPTED`, `INTERNAL_ERROR`. `KNOWLEDGE_GRAPH_NOT_CONFIGURED` and `LLM_NOT_CONFIGURED` appear on `STORED` documents.
+
+### Classes ✅
+
+Teacher accounts are created from `TEACHER_SEED_USERNAME` / `TEACHER_SEED_PASSWORD`; their `grade` is `null`.
+
+| Method and path | Role | Result |
+|---|---|---|
+| `POST /teacher/classes` | `TEACHER` | `201` with the new class. Body `{ "name", "joinPassword" }`: name 1–100 characters, password 6–72 characters (at most 72 bytes, else `PASSWORD_TOO_LONG`). The server generates the 8-character `joinCode`; the password is never returned. |
+| `GET /teacher/classes` | `TEACHER` | The teacher's own classes, newest first: `[{ id, name, joinCode, memberCount, createdAt }]`. |
+| `GET /teacher/classes/{id}/members` | `TEACHER` | `[{ id, displayName, joinedAt }]`, oldest first. `id` is the membership, not the account. Nothing else about a student is exposed. Another teacher's class: `404`. |
+| `PUT /teacher/classes/{id}/password` | `TEACHER` | `204`. Body `{ "joinPassword" }`, same limits as on creation. Members stay in the class. |
+| `DELETE /teacher/classes/{id}/members/{memberId}` | `TEACHER` | `204`; removes the member, who can join again with the code and password. Unknown member or class: `404`. |
+| `DELETE /teacher/classes/{id}` | `TEACHER` | `204`; deletes the class and all its memberships. |
+| `DELETE /classes/{id}/membership` | `STUDENT` | `204`; the student leaves the class. Not a member: `404`. |
+| `POST /classes/join` | `STUDENT` | `200` with `{ id, name, teacherName, joinedAt }`. Body `{ "code", "password" }`; the code ignores case, spaces and hyphens. Joining again changes nothing. |
+| `GET /classes` | `STUDENT` | The classes the student has joined, newest first. |
+
+- A wrong code and a wrong password give the same `400 CLASS_JOIN_FAILED`.
+- After 5 failed joins within 15 minutes the student gets `429 TOO_MANY_JOIN_ATTEMPTS`. The counter is kept in backend memory.
+
+### Classwork ✅
+
+Work a teacher hands out to a class. Separate from the student's own `/assignments`.
+
+| Method and path | Role | Result |
+|---|---|---|
+| `POST /teacher/assignment-drafts/extract` | `TEACHER` | `200 { text, warnings }` from a `.docx`, PDF or image (`multipart/form-data` field `file`; upload size and page limits apply). Nothing is stored. Text files are read by the frontend. |
+| `POST /teacher/classes/{classId}/assignments` | `TEACHER` | `201`. Body `{ "title", "content", "dueAt"? }`: title 1–200, content 1–20000 characters, `dueAt` an ISO instant in the future (`400 DUE_IN_PAST`). |
+| `GET /teacher/classes/{classId}/assignments` | `TEACHER` | `[{ id, title, content, dueAt, createdAt, submissionCount }]`, newest first. |
+| `GET /teacher/classes/{classId}/assignments/{id}/submissions` | `TEACHER` | `[{ displayName, content, submittedAt }]` of current members. |
+| `DELETE /teacher/classes/{classId}/assignments/{id}` | `TEACHER` | `204`; submissions are deleted with it. |
+| `GET /classwork` | `STUDENT` | Work of the student's classes: `[{ id, title, className, dueAt, createdAt, submittedAt }]`. |
+| `GET /classwork/{id}` | `STUDENT` | `{ id, title, className, content, dueAt, submission, submittedAt }`. Not a member: `404`. |
+| `PUT /classwork/{id}/submission` | `STUDENT` | Body `{ "content" }` (1–20000). Replaces the earlier submission. After the deadline: `409 SUBMISSION_CLOSED`. |
+
+There is no grading endpoint.
 
 ### Planned contracts for Phases 2–3
 
