@@ -48,6 +48,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/teacher/**").hasRole("TEACHER")
                         // Every role manages its own account; everything else is the student workspace.
                         .requestMatchers("/api/v1/me").authenticated()
                         .anyRequest().hasRole("STUDENT"))

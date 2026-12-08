@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { QueryError } from '../components/QueryError';
+import { QueryError } from '../components/common/QueryError';
 import { LoadingBlock } from '../components/ui';
 import { useMe } from '../features/auth/api';
 import type { Role } from '../lib/api/types';

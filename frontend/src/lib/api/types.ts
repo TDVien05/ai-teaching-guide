@@ -2,19 +2,80 @@
 
 export type Grade = 6 | 7 | 8 | 9;
 
-export type Role = 'STUDENT' | 'ADMIN';
+export type Role = 'STUDENT' | 'ADMIN' | 'TEACHER';
 
 export interface User {
   id: string;
   username: string;
   displayName: string;
   role: Role;
-  /** Null for admins. */
+  /** Null for admins and teachers. */
   grade: Grade | null;
   hasEmail: boolean;
   createdAt: string;
   /** False for a student who has not chosen a grade yet; they must finish the profile step first. */
   profileComplete?: boolean;
+}
+
+export interface TeacherClass {
+  id: string;
+  name: string;
+  joinCode: string;
+  memberCount: number;
+  createdAt: string;
+}
+
+/** Everything a teacher may see about a member. `id` identifies the membership, only to remove it. */
+export interface ClassMember {
+  id: string;
+  displayName: string;
+  joinedAt: string;
+}
+
+export interface JoinedClass {
+  id: string;
+  name: string;
+  teacherName: string;
+  joinedAt: string;
+}
+
+export interface TeacherClasswork {
+  id: string;
+  title: string;
+  content: string;
+  dueAt: string | null;
+  createdAt: string;
+  submissionCount: number;
+}
+
+export interface ClassSubmission {
+  displayName: string;
+  content: string;
+  submittedAt: string;
+}
+
+export interface ClassworkItem {
+  id: string;
+  title: string;
+  className: string;
+  dueAt: string | null;
+  createdAt: string;
+  submittedAt: string | null;
+}
+
+export interface Classwork {
+  id: string;
+  title: string;
+  className: string;
+  content: string;
+  dueAt: string | null;
+  submission: string | null;
+  submittedAt: string | null;
+}
+
+export interface DraftText {
+  text: string;
+  warnings: string[];
 }
 
 export type UploadStep =

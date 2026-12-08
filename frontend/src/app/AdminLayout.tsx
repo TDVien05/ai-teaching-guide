@@ -1,23 +1,38 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide';
-import { LogOut, Menu, Upload } from 'lucide-react';
+import { Menu, Upload, Users, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet } from 'react-router';
 import { MorphingIcon } from '../components/motion/MorphingIcon';
-import { TutorIcon } from '../components/TutorIcon';
-import { Wordmark } from '../components/Wordmark';
-import { useLogout, useMe } from '../features/auth/api';
+import { SidebarAccount } from '../components/common/SidebarAccount';
+import { TutorIcon } from '../components/common/TutorIcon';
+import { Wordmark } from '../components/common/Wordmark';
 import { cn } from '../lib/utils';
 
-/** Sidebar entries. Add one only when its page exists. */
-const NAV_ITEMS = [{ to: '/admin/documents', label: 'Tải tài liệu lên', icon: Upload }];
+interface Workspace {
+  title: string;
+  section: string;
+  navLabel: string;
+  /** Sidebar entries. Add one only when its page exists. */
+  items: { to: string; label: string; icon: LucideIcon }[];
+}
+
+const ADMIN: Workspace = {
+  title: 'Không gian quản trị',
+  section: 'Quản trị',
+  navLabel: 'Điều hướng quản trị',
+  items: [{ to: '/admin/documents', label: 'Tải tài liệu lên', icon: Upload }],
+};
+
+const TEACHER: Workspace = {
+  title: 'Không gian giảng viên',
+  section: 'Giảng dạy',
+  navLabel: 'Điều hướng giảng viên',
+  items: [{ to: '/teacher/classes', label: 'Lớp học', icon: Users }],
+};
 
 const iconButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-fill hover:text-gray-900';
 
-function Sidebar({ collapsed, onToggleCollapsed, onNavigate }: { collapsed: boolean; onToggleCollapsed: () => void; onNavigate: () => void }) {
-  const me = useMe();
-  const logout = useLogout();
-  const navigate = useNavigate();
-  const name = me.data?.displayName ?? '';
+function Sidebar({ workspace, collapsed, onToggleCollapsed, onNavigate }: { workspace: Workspace; collapsed: boolean; onToggleCollapsed: () => void; onNavigate: () => void }) {
   // Collapsing only applies from the md breakpoint; the mobile drawer is always full width.
   const hideWhenCollapsed = collapsed ? 'md:hidden' : '';
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
@@ -28,17 +43,17 @@ function Sidebar({ collapsed, onToggleCollapsed, onNavigate }: { collapsed: bool
         <TutorIcon className={cn('h-9 w-9 shrink-0', !collapsed && 'md:hidden')} />
         <div className={cn('min-w-0 flex-1', hideWhenCollapsed)}>
           <Wordmark className="h-[18px] text-gray-900" />
-          <p className="truncate text-xs text-gray-500">Không gian quản trị</p>
+          <p className="truncate text-xs text-gray-500">{workspace.title}</p>
         </div>
         <button type="button" onClick={onToggleCollapsed} aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} aria-expanded={!collapsed} className={cn(iconButton, 'hidden md:flex')}>
           <MorphingIcon icon={ToggleIcon} size={16} />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-2" aria-label="Điều hướng quản trị">
-        <p className={cn('px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500', hideWhenCollapsed)}>Quản trị</p>
+      <nav className="flex-1 overflow-y-auto p-2" aria-label={workspace.navLabel}>
+        <p className={cn('px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500', hideWhenCollapsed)}>{workspace.section}</p>
         <ul className="space-y-0.5">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+          {workspace.items.map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}
@@ -58,28 +73,13 @@ function Sidebar({ collapsed, onToggleCollapsed, onNavigate }: { collapsed: bool
         </ul>
       </nav>
 
-      <div className={cn('flex items-center gap-2 border-t border-hairline p-3', collapsed && 'md:flex-col')}>
-        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-gray-400 to-gray-500 text-sm font-semibold text-white">
-          {name.charAt(0).toUpperCase()}
-        </span>
-        <span className={cn('min-w-0 flex-1 truncate text-sm font-semibold text-gray-700', hideWhenCollapsed)}>{name}</span>
-        <button
-          type="button"
-          aria-label="Đăng xuất"
-          title="Đăng xuất"
-          disabled={logout.isPending}
-          onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })}
-          className={iconButton}
-        >
-          <LogOut aria-hidden className="h-4 w-4" />
-        </button>
-      </div>
+      <SidebarAccount collapsed={collapsed} />
     </>
   );
 }
 
-/** Admin workspace: sidebar plus a full-height work area. No chat history and no student job events. */
-export function AdminLayout() {
+/** Staff workspace: sidebar plus a full-height work area. No chat history and no student job events. */
+function WorkspaceLayout({ workspace }: { workspace: Workspace }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -96,14 +96,14 @@ export function AdminLayout() {
           collapsed && 'md:w-16',
         )}
       >
-        <Sidebar collapsed={collapsed} onToggleCollapsed={() => setCollapsed((value) => !value)} onNavigate={() => setMobileOpen(false)} />
+        <Sidebar workspace={workspace} collapsed={collapsed} onToggleCollapsed={() => setCollapsed((value) => !value)} onNavigate={() => setMobileOpen(false)} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-2 border-b border-hairline px-3 py-2 md:hidden">
           <button type="button" aria-label="Mở thanh bên" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} className={iconButton}>
             <Menu aria-hidden className="h-5 w-5" />
           </button>
-          <span className="text-sm font-semibold text-gray-900">Không gian quản trị</span>
+          <span className="text-sm font-semibold text-gray-900">{workspace.title}</span>
         </div>
         <main id="main" className="min-h-0 flex-1 overflow-y-auto">
           <Outlet />
@@ -111,4 +111,12 @@ export function AdminLayout() {
       </div>
     </div>
   );
+}
+
+export function AdminLayout() {
+  return <WorkspaceLayout workspace={ADMIN} />;
+}
+
+export function TeacherLayout() {
+  return <WorkspaceLayout workspace={TEACHER} />;
 }

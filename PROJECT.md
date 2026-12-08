@@ -39,9 +39,25 @@ Students often do not know where to start, so they copy ready-made answers witho
 - **The student's own passages** (`content_chunks`, always filtered by the student): step chat uses the files of that assignment; free chat searches all of the student's assignments. File passages are the text and figure descriptions read **before** confirmation, so text the student removed or corrected on the confirmation screen can still be sent. The confirmation screen and privacy notice say so; deleting the file removes its passages.
 - When several items fit, or the reference is unclear, the tutor asks one short question first. The material is never stored with the conversation, adds no API field and is never a source of answers. Roadmap generation does not use it. `library_pages` is still not used for students.
 
+**Change approved 2026-12-08 (replaces "A lecturer workspace is planned for later" above, and widens §2):** a teacher role with its own workspace is in scope, limited to classes.
+
+- Teacher accounts are created by the server from configuration, never through registration.
+- A teacher creates classes. Each class gets a server-generated join code, and the teacher sets its join password. The password is stored only as a hash.
+- A student joins a class with both the code and the password. Join attempts are rate limited.
+- A teacher sees only the display name and join date of the members of their own classes: no username, grade, email, assignments, chat or progress. Showing more needs a new decision. The member list also carries an opaque membership id, which does not identify the account and is used only to remove the member.
+- A student can leave a class. A teacher can remove a member, change the join password and delete their own class. A removed student can join again with the code and password.
+
+**Change approved 2026-12-08 (classwork; widens the member visibility rule above):** a teacher hands out work to their own classes and students answer it.
+
+- The teacher enters the text by typing, or from a `.txt`, Word, PDF or image file. Files are turned into text for the teacher to review and are never stored; images and scanned pages are transcribed by `OPENROUTER_MODEL`, never solved, against the teacher's daily AI quota.
+- An assignment may have a deadline. The server refuses submissions after it.
+- Current members of the class read the assignment and submit typed text, and may resubmit until the deadline.
+- The teacher reads the display name, time and text of current members' submissions to their own assignments. A student who leaves or is removed is no longer shown.
+- No AI reads, rewrites or scores a submission. The marking matrix upload and "AI auto grading" switch are interface placeholders only; making them work needs a separate decision, because the product is not a grading tool.
+
 ## 2. Users and UX principles
 
-**Primary users:** students in grades 6–9 with different levels of understanding. **Indirect users:** parents/teachers may guide usage, but the MVP has no dedicated lesson management role for them.
+**Primary users:** students in grades 6–9 with different levels of understanding. **Indirect users:** parents/teachers may guide usage, but the MVP has no dedicated lesson management role for them. Teachers can additionally run classes (§1, 2026-12-08); this is not lesson management.
 
 Principles: short, easy sentences and an encouraging, non-judgmental tone; ask about one key thing per turn; limit terminology beyond the curriculum; explain necessary terms in Vietnamese; preserve poem line breaks, quotations and source citations, and support figures and tables where appropriate. Let users choose the grade and ask for clarification of an assignment. Avoid gamification that creates pressure, coercive streaks or ranking children against each other.
 

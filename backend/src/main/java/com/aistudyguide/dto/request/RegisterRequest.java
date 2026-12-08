@@ -16,7 +16,7 @@ public record RegisterRequest(
         @Size(max = 50, message = "Bút danh tối đa 50 ký tự.")
         String displayName,
         @NotBlank(message = "Em cần nhập mật khẩu.")
-        @Size(min = 8, max = 72, message = "Mật khẩu cần từ 8 đến 72 ký tự.")
+        @Size(min = 6, max = 72, message = "Mật khẩu cần từ 6 đến 72 ký tự.")
         String password,
         // Optional: a student without a grade is asked for it after signing in (UserResponse.profileComplete).
         @Min(value = 6, message = "Lớp phải từ 6 đến 9.")

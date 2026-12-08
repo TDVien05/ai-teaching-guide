@@ -83,6 +83,10 @@ app:
     # Both empty -> no admin account is created. Never commit real values.
     username: ${ADMIN_SEED_USERNAME:}
     password: ${ADMIN_SEED_PASSWORD:}
+  teacher-seed:
+    # Both empty -> no teacher account is created. Never commit real values.
+    username: ${TEACHER_SEED_USERNAME:}
+    password: ${TEACHER_SEED_PASSWORD:}
   llm:
     # Empty is valid: the application still starts and AI endpoints return 503 LLM_NOT_CONFIGURED.
     api-key: ${OPENROUTER_API_KEY:}

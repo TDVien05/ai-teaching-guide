@@ -20,7 +20,7 @@ public class User {
 
     public enum Status { ACTIVE, DISABLED }
 
-    public enum Role { STUDENT, ADMIN }
+    public enum Role { STUDENT, ADMIN, TEACHER }
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -38,7 +38,7 @@ public class User {
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
-    /** Empty for admins, and for students until they finish the profile step after registering. */
+    /** Empty for admins and teachers, and for students until they finish the profile step after registering. */
     @Column
     private Integer grade;
 
@@ -71,11 +71,20 @@ public class User {
 
     /** Admin accounts are only created by the server (see AdminSeeder), never through registration. */
     public static User admin(String username, String displayName, String passwordHash) {
+        return staff(Role.ADMIN, username, displayName, passwordHash);
+    }
+
+    /** Teacher accounts are only created by the server (see TeacherSeeder), never through registration. */
+    public static User teacher(String username, String displayName, String passwordHash) {
+        return staff(Role.TEACHER, username, displayName, passwordHash);
+    }
+
+    private static User staff(Role role, String username, String displayName, String passwordHash) {
         User user = new User();
         user.username = username;
         user.displayName = displayName;
         user.passwordHash = passwordHash;
-        user.role = Role.ADMIN;
+        user.role = role;
         return user;
     }
 
