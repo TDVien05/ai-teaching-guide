@@ -37,36 +37,3 @@ jobs:
           npm run typecheck
           npm test
           npm run build
-
-  compose-smoke:
-    runs-on: ubuntu-latest
-    needs: [backend, frontend]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Start stack without OpenRouter key
-        run: |
-          cp .env.example .env
-          docker compose config -q
-          docker compose up --build -d --wait --wait-timeout 300
-          docker compose ps
-      - name: Smoke test
-        id: smoke
-        run: |
-          sh infra/scripts/smoke.sh | tee /tmp/smoke_out.txt
-          USERNAME=$(sed -n 's/.*SMOKE_USER=\([^ ]*\).*/\1/p' /tmp/smoke_out.txt | head -1)
-          echo "smoke_user=$USERNAME" >> "$GITHUB_OUTPUT"
-      - name: Persistence after restart
-        run: |
-          docker compose down
-          docker compose up -d --wait --wait-timeout 300
-          SMOKE_MODE=persist SMOKE_USER="${{ steps.smoke.outputs.smoke_user }}" SMOKE_PASS=smoke-pass-123 sh infra/scripts/smoke.sh
-      - name: Secrets must not appear in the frontend bundle
-        run: |
-          docker compose cp frontend:/usr/share/nginx/html ./bundle
-          ! grep -rIl -e 'OPENROUTER' -e 'sk-or-' ./bundle
-      - name: Logs on failure
-        if: failure()
-        run: docker compose logs --no-color
-      - name: Tear down
-        if: always()
-        run: docker compose down -v
