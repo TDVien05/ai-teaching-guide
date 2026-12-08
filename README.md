@@ -194,7 +194,7 @@ The vision + embedding flow is tested automatically with a **fake OpenRouter** o
 
 Last verification (2026-10-19, Docker 29.8 / Compose v5.5): 3 services `healthy`; smoke 27/27; 51 backend tests (22 unit + 29 integration) and 13 frontend tests all passing; PDF rendering in the container (DejaVu font) works. **Not** verified against a real OpenRouter because there was no key.
 
-CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify`, frontend tests/build and the smoke test on Compose.
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` and frontend tests/build. The Compose smoke test is not part of CI; run `sh infra/scripts/smoke.sh` locally.
 
 ## Troubleshooting
 
