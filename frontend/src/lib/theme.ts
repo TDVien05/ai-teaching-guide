@@ -48,3 +48,16 @@ export function useTheme() {
 
   return { mode, setMode };
 }
+
+/** True while the `dark` class is on <html>; follows the theme toggle and the system setting. */
+export function useIsDark(): boolean {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => {
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => setDark(root.classList.contains('dark')));
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    setDark(root.classList.contains('dark'));
+    return () => observer.disconnect();
+  }, []);
+  return dark;
+}

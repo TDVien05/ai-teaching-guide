@@ -11,9 +11,9 @@ gsap.registerPlugin(ScrollTrigger);
  * (see useSmoothScroll), so every animation follows the smoothed scroll position. Markers in the markup:
  * - `data-reveal`: rises in once when it scrolls into view; `data-reveal-item` children follow in a short stagger.
  * - `data-parallax="<px>"`: drifts by that many pixels while it crosses the screen (scrubbed, so no lag).
- * - `data-hero-copy`, `data-hero-media`: the hero copy fades back and the product picture settles as the page scrolls.
+ * - `data-hero-copy`: the hero copy fades back as the page scrolls.
  * - `data-count="<n>"`: counts up to n the first time it is seen.
- * - `data-hero-in`, `data-hero-line`, `data-hero-underline`: the hero's entrance timeline on load.
+ * - `data-hero-in`, `data-hero-underline`: the hero's entrance timeline on load.
  * With reduced motion nothing animates and everything is shown as is. No loops, nothing runs while idle.
  */
 export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
@@ -21,13 +21,11 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
     () => {
       if (prefersReducedMotion()) return;
 
-      // Hero entrance: pill, headline lines, the underline drawing itself, then copy, buttons and the product.
+      // Hero entrance: the headline (SplitText animates itself), the underline drawing itself, then copy, buttons and the product.
       const hero = gsap.timeline({ defaults: { ease: 'expo.out' } });
-      const [pill, ...rest] = gsap.utils.toArray<HTMLElement>('[data-hero-in]');
-      if (pill) hero.from(pill, { opacity: 0, y: -12, scale: 0.96, duration: 0.8 });
-      hero.from('[data-hero-line]', { opacity: 0, yPercent: 40, filter: 'blur(8px)', duration: 1.1, stagger: 0.12, clearProps: 'filter' }, '-=0.55');
-      hero.fromTo('[data-hero-underline]', { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 1.2, ease: 'power3.inOut' }, '-=0.6');
-      if (rest.length) hero.from(rest, { opacity: 0, y: 24, duration: 0.9, stagger: 0.09 }, '-=1.0');
+      const rest = gsap.utils.toArray<HTMLElement>('[data-hero-in]');
+      hero.fromTo('[data-hero-underline]', { strokeDasharray: 1, strokeDashoffset: 1 }, { strokeDashoffset: 0, duration: 0.9, ease: 'power2.out' }, 1.3);
+      if (rest.length) hero.from(rest, { opacity: 0, y: 24, duration: 0.9, stagger: 0.09 }, 0.7);
 
       gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((section) => {
         const items = section.querySelectorAll<HTMLElement>('[data-reveal-item]');
@@ -54,15 +52,6 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
           scrollTrigger: { trigger: heroCopy, start: 'top top+=80', end: 'bottom top', scrub: true },
         });
       }
-      const heroMedia = scope.current?.querySelector('[data-hero-media]');
-      if (heroMedia) {
-        gsap.fromTo(
-          heroMedia,
-          { y: 80, scale: 0.92, rotateX: 12, transformPerspective: 1200, transformOrigin: '50% 0%' },
-          { y: 0, scale: 1, rotateX: 0, ease: 'none', scrollTrigger: { trigger: heroMedia, start: 'top bottom', end: 'top 35%', scrub: true } },
-        );
-      }
-
       gsap.utils.toArray<HTMLElement>('[data-count]').forEach((element) => {
         const target = Number(element.dataset.count) || 0;
         const state = { value: 0 };

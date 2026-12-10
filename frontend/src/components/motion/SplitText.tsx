@@ -207,9 +207,10 @@ const SplitText = ({
         if (accent) {
           tl.fromTo(
             pieces,
-            { color: accent },
+            { color: accent, textShadow: `0 0 ${Math.round(em * 0.5)}px ${accent}` },
             {
               color: getComputedStyle(el).color,
+              textShadow: `0 0 0px ${accent}`,
               duration: duration * 0.7,
               ease: 'power1.inOut',
               stagger: order,
@@ -218,7 +219,7 @@ const SplitText = ({
             duration * 0.3
           );
         }
-        tl.set(pieces, { clearProps: accent ? `${settle},color` : settle });
+        tl.set(pieces, { clearProps: accent ? `${settle},color,textShadow` : settle });
         return tl;
       };
 

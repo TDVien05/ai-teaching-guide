@@ -17,6 +17,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { type ComponentType, type ReactNode } from 'react';
+import { ReflectiveCard } from '../motion/ReflectiveCard';
 import { cn } from '../../lib/utils';
 import { TutorIcon } from './TutorIcon';
 
@@ -242,22 +243,17 @@ export function FeatureBento() {
   return (
     <ul className="mt-16 grid gap-4 lg:grid-cols-6">
       {FEATURES.map(({ icon: Icon, title, text, art, wide }) => (
-        <li
-          key={title}
-          data-reveal-item
-          className={cn(
-            'group flex flex-col rounded-[24px] border border-hairline bg-surface p-6 shadow-apple transition-shadow duration-300 ease-apple hover:shadow-apple-lg sm:p-7',
-            wide ? 'lg:col-span-3' : 'lg:col-span-2',
-          )}
-        >
-          {art}
-          <div className="mt-6 flex items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-700/10 text-accent-700 transition duration-300 ease-apple group-hover:bg-accent-700 group-hover:text-white">
-              <Icon aria-hidden className="h-[18px] w-[18px]" />
-            </span>
-            <h3 className="text-[19px] font-semibold tracking-tight text-gray-900">{title}</h3>
-          </div>
-          <p className="mt-3 text-[15px] leading-6 text-gray-600">{text}</p>
+        <li key={title} data-reveal-item className={wide ? 'lg:col-span-3' : 'lg:col-span-2'}>
+          <ReflectiveCard className="flex flex-col p-6 sm:p-7">
+            {art}
+            <div className="mt-6 flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-700/10 text-accent-700 transition duration-300 ease-apple group-hover:bg-accent-700 group-hover:text-white">
+                <Icon aria-hidden className="h-[18px] w-[18px]" />
+              </span>
+              <h3 className="text-[19px] font-semibold tracking-tight text-gray-900">{title}</h3>
+            </div>
+            <p className="mt-3 text-[15px] leading-6 text-gray-600">{text}</p>
+          </ReflectiveCard>
         </li>
       ))}
     </ul>
