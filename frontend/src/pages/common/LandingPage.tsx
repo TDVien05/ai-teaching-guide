@@ -67,23 +67,23 @@ function LandingNav({ signedIn, home }: { signedIn: boolean; home: string }) {
         <Link to="/welcome" className="flex items-center gap-2 text-gray-900">
           <Wordmark className="h-[20px] text-accent-500" />
         </Link>
-        <ul className="hidden items-center gap-7 text-[13px] text-gray-700 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
+        <ul className="hidden items-center gap-7 text-[13px] font-medium text-gray-900 [text-shadow:0_0_10px_var(--color-surface),0_0_2px_var(--color-surface)] md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
-              <a href={link.href} className="transition duration-200 ease-apple hover:text-gray-900">{link.label}</a>
+              <a href={link.href} className="transition duration-200 ease-apple hover:text-accent-800">{link.label}</a>
             </li>
           ))}
           <li>
-            <Link to="/privacy" className="transition duration-200 ease-apple hover:text-gray-900">Quyền riêng tư</Link>
+            <Link to="/privacy" className="transition duration-200 ease-apple hover:text-accent-800">Quyền riêng tư</Link>
           </li>
         </ul>
         <div className="flex items-center gap-2">
-          <ThemeToggle className="text-gray-700 hover:text-gray-900" />
+          <ThemeToggle className="text-gray-900 hover:text-accent-800" />
           {signedIn ? (
             <ThemedButton to={home} size="sm">Vào lớp học</ThemedButton>
           ) : (
             <>
-              <Link to="/login" className="hidden rounded-full px-3.5 py-1.5 text-[13px] font-medium text-gray-700 transition hover:text-gray-900 sm:block">Đăng nhập</Link>
+              <Link to="/login" className="hidden rounded-full px-3.5 py-1.5 text-[13px] font-medium text-gray-900 transition hover:text-accent-800 sm:block">Đăng nhập</Link>
               <ThemedButton to="/register" size="sm">Bắt đầu</ThemedButton>
             </>
           )}
@@ -152,9 +152,9 @@ function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
       <HeroDoodles />
       <div aria-hidden data-parallax="160" className="absolute left-1/2 top-24 h-80 w-[46rem] -translate-x-1/2 rounded-full bg-accent-700/20 blur-[120px]" />
 
-      <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
+      <div className="relative mx-auto w-full min-w-0 max-w-5xl px-4 sm:px-6">
         <div data-hero-copy>
-        <h1 className="text-balance text-[40px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[72px] lg:text-[88px]">
+        <h1 className="text-balance text-[32px] min-[360px]:text-[36px] min-[390px]:text-[40px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[72px] lg:text-[88px]">
           <SplitText tag="span" text="Học Ngữ văn" {...HERO_SPLIT} accentColor={dark ? '#8fd0ff' : '#2997ff'} />
           <br />
           <span className="relative inline-block">
@@ -194,9 +194,9 @@ function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
           )}
         </div>
 
-        <p data-hero-in className="mx-auto mt-6 inline-flex max-w-full items-center gap-3 rounded-2xl border border-hairline bg-fill px-4 py-2.5 text-left text-[14px] text-gray-700">
+        <p data-hero-in className="mx-auto mt-6 hidden max-w-full items-center gap-3 sm:inline-flex rounded-2xl border border-hairline bg-fill px-4 py-2.5 text-left text-[14px] text-gray-700">
           <Quote aria-hidden className="h-4 w-4 shrink-0 text-accent-500" />
-          <span className="truncate">Công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra.</span>
+          <span className="sm:truncate">Công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra.</span>
           <span className="hidden shrink-0 text-xs text-gray-500 sm:inline">Ca dao</span>
         </p>
 
@@ -363,11 +363,9 @@ const PRINCIPLE_NOTES = [
   'Chờ em trả lời rồi mới gợi ý tiếp',
 ];
 
-/** A small uppercase heading with a short accent underline. Used instead of pill-shaped labels. */
-function UnderlinedHeading({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="inline-block border-b-2 border-accent-500 pb-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-gray-900">{children}</h3>
-  );
+/** A small uppercase blue heading, centred: the same eyebrow style as `SectionHeading`. */
+function ColumnHeading({ children }: { children: ReactNode }) {
+  return <h3 className="text-center text-[13px] font-semibold uppercase tracking-[0.08em] text-accent-800">{children}</h3>;
 }
 
 /** One metric: its label, a slider line with a knob at the value, and the number itself. */
@@ -395,30 +393,26 @@ function Principles() {
   return (
     <Section className="border-y border-hairline bg-surface py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="max-w-2xl">
-          <UnderlinedHeading>Nguyên tắc</UnderlinedHeading>
-          <h2 className="mt-5 text-balance text-[32px] font-semibold leading-[1.15] tracking-[-0.03em] text-gray-900 sm:text-[44px]">
-            Những con số nói lên cách chúng tôi dạy
-          </h2>
-          <p className="mt-4 text-pretty text-[17px] leading-7 text-gray-600">Trợ giảng được xây dựng để em hiểu bài, không phải để làm bài thay em.</p>
-        </div>
+        <SectionHeading eyebrow="Nguyên tắc" title="Những con số nói lên cách chúng tôi dạy">
+          Trợ giảng được xây dựng để em hiểu bài, không phải để làm bài thay em.
+        </SectionHeading>
         <div data-reveal-item className="mt-12">
           <ReflectiveCard tilt={2} className="grid gap-10 p-6 sm:p-10 lg:grid-cols-3 lg:gap-14">
-            <div>
-              <UnderlinedHeading>Phạm vi</UnderlinedHeading>
+            <div className="mx-auto w-full max-w-xs">
+              <ColumnHeading>Phạm vi</ColumnHeading>
               <ul className="mt-8 space-y-6">
                 {SCOPE_METRICS.map((metric) => <MetricRow key={metric.label} metric={metric} />)}
               </ul>
             </div>
-            <div>
-              <UnderlinedHeading>Cam kết</UnderlinedHeading>
+            <div className="mx-auto w-full max-w-xs">
+              <ColumnHeading>Cam kết</ColumnHeading>
               <ul className="mt-8 space-y-6">
                 {PROMISE_METRICS.map((metric) => <MetricRow key={metric.label} metric={metric} />)}
               </ul>
             </div>
-            <div>
-              <UnderlinedHeading>Cách dạy</UnderlinedHeading>
-              <ul className="mt-8 space-y-3 text-[14px] leading-6 text-gray-600">
+            <div className="mx-auto w-full max-w-xs">
+              <ColumnHeading>Cách dạy</ColumnHeading>
+              <ul className="mt-8 space-y-3 text-center text-[14px] leading-6 text-gray-600">
                 {PRINCIPLE_NOTES.map((note) => <li key={note}>{note}</li>)}
               </ul>
             </div>
@@ -538,7 +532,7 @@ export function LandingPage() {
   const signedIn = Boolean(me.data);
   const home = me.data ? ROLE_HOME[me.data.role] : '/';
   return (
-    <div ref={pageRef} className="min-h-dvh bg-surface">
+    <div ref={pageRef} className="min-h-dvh overflow-x-clip bg-surface">
       <LandingNav signedIn={signedIn} home={home} />
       <main id="main" ref={contentRef}>
         <Hero signedIn={signedIn} home={home} />
