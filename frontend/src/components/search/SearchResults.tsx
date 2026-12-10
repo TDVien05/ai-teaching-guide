@@ -25,7 +25,7 @@ export function SearchResults({ query }: { query: string }) {
           <li key={h.assignmentId}>
             <Link
               to={h.status === 'DRAFT' ? `/assignments/${h.assignmentId}/confirm` : `/assignments/${h.assignmentId}`}
-              className="block rounded-2xl bg-white p-4 shadow-apple transition duration-200 ease-apple hover:-translate-y-0.5 hover:shadow-apple-lg"
+              className="block rounded-2xl bg-surface p-4 shadow-apple transition duration-200 ease-apple hover:-translate-y-0.5 hover:shadow-apple-lg"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <h2 className="font-semibold text-gray-900">{h.title}</h2>

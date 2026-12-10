@@ -65,7 +65,7 @@ export function UploadDocumentDialog({ initialGrade, onClose, onUploaded }: Uplo
         e.preventDefault();
         if (!upload.isPending) onClose();
       }}
-      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md border-l border-hairline bg-white p-0 shadow-apple-lg backdrop:bg-black/30 backdrop:backdrop-blur-sm"
+      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md border-l border-hairline bg-surface p-0 shadow-apple-lg backdrop:bg-black/30 backdrop:backdrop-blur-sm"
     >
       <form onSubmit={onSubmit} className="flex h-full flex-col" noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">

@@ -59,6 +59,9 @@ Object.assign(HTMLDialogElement.prototype, {
   },
 });
 
+// jsdom has no canvas; the WebGL specular buttons simply stay unlit in tests.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

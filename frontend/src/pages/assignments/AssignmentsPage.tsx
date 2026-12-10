@@ -73,7 +73,7 @@ export function AssignmentsPage() {
             })}
           </ul>
           {assignments.data.totalPages > 1 && (
-            <nav aria-label="Phân trang bài tập" className="mt-6 flex items-center justify-between rounded-full border border-hairline bg-white p-2 shadow-apple">
+            <nav aria-label="Phân trang bài tập" className="mt-6 flex items-center justify-between rounded-full border border-hairline bg-surface p-2 shadow-apple">
               <Button variant="secondary" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Trang trước</Button>
               <span className="text-sm text-gray-500">Trang {page + 1} / {assignments.data.totalPages}</span>
               <Button variant="secondary" disabled={page + 1 >= assignments.data.totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</Button>

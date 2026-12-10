@@ -72,7 +72,7 @@ export function RoadmapPage() {
                 <Reveal index={index}>
                 <Link
                   to={`/assignments/${a.id}/steps/${s.id}`}
-                  className="flex items-start gap-3 rounded-2xl border border-hairline bg-white p-3 transition duration-300 ease-apple hover:-translate-y-0.5 hover:shadow-apple-lg"
+                  className="flex items-start gap-3 rounded-2xl border border-hairline bg-surface p-3 transition duration-300 ease-apple hover:-translate-y-0.5 hover:shadow-apple-lg"
                 >
                   <span
                     aria-hidden

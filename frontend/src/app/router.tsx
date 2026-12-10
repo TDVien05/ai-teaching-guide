@@ -1,9 +1,10 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AdminDocumentsPage } from '../pages/library/AdminDocumentsPage';
-import { AdminLayout, TeacherLayout } from './AdminLayout';
+import { AdminLayout } from './AdminLayout';
+import { TeacherLayout } from './TeacherLayout';
 import { ClassesPage } from '../pages/classes/ClassesPage';
 import { ClassworkDetailPage, ClassworkListPage } from '../pages/classwork/ClassworkPage';
-import { TeacherClassworkPage } from '../pages/classwork/TeacherClassworkPage';
+import { TeacherAssignmentsPage, TeacherClassworkPage } from '../pages/classwork/TeacherClassworkPage';
 import { TeacherClassesPage } from '../pages/classes/TeacherClassesPage';
 import { ConfirmPromptPage } from '../pages/assignments/ConfirmPromptPage';
 import { AssignmentsPage } from '../pages/assignments/AssignmentsPage';
@@ -50,20 +51,22 @@ export const routes = [
           { index: true, element: <Navigate to="/teacher/classes" replace /> },
           { path: 'classes', element: <TeacherClassesPage /> },
           { path: 'classes/:classId', element: <TeacherClassworkPage /> },
+          { path: 'assignments', element: <TeacherAssignmentsPage /> },
         ],
       },
+    ],
+  },
+  // Sign-in and sign-up are full-screen, outside the app layout.
+  {
+    element: <RedirectIfAuthenticated />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
     ],
   },
   {
     element: <Layout />,
     children: [
-      {
-        element: <RedirectIfAuthenticated />,
-        children: [
-          { path: '/login', element: <LoginPage /> },
-          { path: '/register', element: <RegisterPage /> },
-        ],
-      },
       { path: '/privacy', element: <PrivacyPage /> },
       {
         element: <RequireAuth role="STUDENT" />,
