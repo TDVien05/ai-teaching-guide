@@ -2,6 +2,7 @@ import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useLogout, useMe } from '../../features/auth/api';
 import { cn } from '../../lib/utils';
+import { ThemeToggle } from './ThemeToggle';
 
 /** Who is signed in, plus the sign-out button, at the bottom of every workspace sidebar. */
 export function SidebarAccount({ collapsed = false, className }: { collapsed?: boolean; className?: string }) {
@@ -16,6 +17,7 @@ export function SidebarAccount({ collapsed = false, className }: { collapsed?: b
         {name.charAt(0).toUpperCase()}
       </span>
       <span className={cn('min-w-0 flex-1 truncate text-sm font-semibold text-gray-700', collapsed && 'md:hidden')}>{name}</span>
+      <ThemeToggle />
       <button
         type="button"
         aria-label="Đăng xuất"

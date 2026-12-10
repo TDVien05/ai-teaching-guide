@@ -138,8 +138,8 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-white">
-      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-white">
+    <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-surface">
+      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
         <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-hairline bg-white/95 px-4 backdrop-blur md:px-6">
           <div className="flex items-center gap-2">
             <TutorIcon className="h-11 w-11" />
@@ -155,7 +155,7 @@ export function DashboardPage() {
           {messages.length === 0 ? (
             <div className="mx-auto flex w-full max-w-3xl flex-col items-center px-5 py-10 text-center sm:px-8 sm:py-14">
               <Reveal>
-                <span className="flex h-24 w-24 items-center justify-center rounded-[28px] bg-white shadow-apple">
+                <span className="flex h-24 w-24 items-center justify-center rounded-[28px] bg-surface shadow-apple">
                   <TutorIcon className="h-20 w-20" />
                 </span>
               </Reveal>
@@ -190,7 +190,7 @@ export function DashboardPage() {
                 const mine = message.sender === 'STUDENT';
                 return <li key={message.id} data-message data-mine={mine} className={`flex gap-3 ${mine ? 'justify-end' : 'justify-start'}`}>
                   {!mine && <TutorIcon className="mt-0.5 h-10 w-10" />}
-                  <div className={`${mine ? 'max-w-[85%] rounded-[22px] rounded-br-md bg-accent-700 px-4 py-2.5 text-white' : 'w-full min-w-0 rounded-[22px] rounded-bl-md bg-white px-5 py-3 text-gray-900 shadow-apple'} overflow-hidden text-[15px] leading-7`}>
+                  <div className={`${mine ? 'max-w-[85%] rounded-[22px] rounded-br-md bg-accent-700 px-4 py-2.5 text-white' : 'w-full min-w-0 rounded-[22px] rounded-bl-md bg-surface px-5 py-3 text-gray-900 shadow-apple'} overflow-hidden text-[15px] leading-7`}>
                     {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
                   </div>
                 </li>;
@@ -202,7 +202,7 @@ export function DashboardPage() {
 
         <div className="w-full shrink-0 border-t border-gray-100 bg-white/95 px-4 pb-3 pt-3 backdrop-blur sm:px-6">
           <div className="w-full">
-            {(send.isError || jobError) && <p role="alert" className="mb-2 rounded-2xl bg-[#ff3b30]/10 px-3 py-2 text-sm text-[#b3261e]">{jobError || send.error?.message}</p>}
+            {(send.isError || jobError) && <p role="alert" className="mb-2 rounded-2xl bg-[#ff3b30]/10 px-3 py-2 text-sm text-[#b3261e] dark:text-[#ff8a80]">{jobError || send.error?.message}</p>}
             <form onSubmit={onSubmit} className="chat-composer glass flex items-end gap-2 rounded-[26px] border border-hairline p-2 shadow-apple transition duration-200 ease-apple">
               <textarea aria-label="Tin nhắn cho trợ giảng" placeholder="Hỏi về môn Ngữ văn" value={draft} maxLength={2000} rows={1} disabled={send.isPending || Boolean(pendingJobId)} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="max-h-40 min-h-10 flex-1 resize-y border-0 bg-transparent px-3 py-2.5 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-400 disabled:cursor-wait disabled:opacity-60" />
               <Button type="submit" aria-label="Gửi tin nhắn" disabled={!draft.trim() || send.isPending || Boolean(pendingJobId)} className="h-11 min-h-11 w-11 rounded-full p-0"><MorphingIcon icon={send.isPending || pendingJobId ? Ellipsis : ArrowUp} size={20} strokeWidth={2.25} /></Button>

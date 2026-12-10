@@ -28,7 +28,7 @@ function FieldShell({ label, hint, error, children }: FieldShellProps) {
         </p>
       )}
       {error && (
-        <p id={errorId} className="text-[13px] text-[#d70015]">
+        <p id={errorId} className="text-[13px] text-[#d70015] dark:text-[#ff8a80]">
           {error}
         </p>
       )}
@@ -91,7 +91,7 @@ export function LoadingBlock({ label = 'Đang tải...' }: { label?: string }) {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-apple">
+    <div className="rounded-3xl bg-surface px-6 py-14 text-center shadow-apple">
       <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-700/10 text-accent-700">
         <BookOpen aria-hidden="true" className="h-7 w-7" />
       </span>

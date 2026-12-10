@@ -135,16 +135,18 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
   return (
     <li>
       <Card>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-4">
           <div className="min-w-0">
             <h3 className="truncate text-lg font-semibold text-gray-900">{classroom.name}</h3>
-            <p className="mt-1 text-sm text-gray-600">
-              Mã lớp: <strong className="font-mono text-gray-900">{classroom.joinCode}</strong>
+            <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
+              <span>
+                Mã lớp: <strong className="font-mono text-gray-900">{classroom.joinCode}</strong>
+              </span>
+              <span className="text-gray-500">{classroom.memberCount} học sinh</span>
             </p>
-            <p className="text-sm text-gray-500">{classroom.memberCount} học sinh</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/teacher/classes/${classroom.id}`} className="flex min-h-10 items-center rounded-full bg-accent-700 px-4 text-sm font-medium text-white transition hover:bg-accent-600">
+            <Link to={`/teacher/assignments?class=${classroom.id}`} className="flex min-h-10 items-center rounded-full bg-accent-700 px-4 text-sm font-medium text-white transition hover:bg-accent-600">
               Bài tập
             </Link>
             <Button variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
@@ -153,7 +155,7 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
             <Button variant="secondary" aria-expanded={changingPassword} onClick={() => setChangingPassword((value) => !value)}>
               Đổi mật khẩu
             </Button>
-            <Button variant="ghost" className="text-rose-700" loading={remove.isPending} onClick={onDelete}>
+            <Button variant="ghost" className="ml-auto text-rose-700" loading={remove.isPending} onClick={onDelete}>
               Xóa lớp
             </Button>
           </div>
@@ -169,22 +171,31 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
 export function TeacherClassesPage() {
   const classes = useTeacherClasses();
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="Lớp học" description="Tạo lớp rồi gửi mã lớp và mật khẩu cho học sinh." />
-      <Card>
-        <h2 className="mb-4 text-lg font-semibold">Tạo lớp mới</h2>
-        <CreateClassForm classIds={classes.data?.map((classroom) => classroom.id) ?? []} />
-      </Card>
-      {classes.isPending && <LoadingBlock />}
-      {classes.isError && <QueryError error={classes.error} onRetry={() => classes.refetch()} />}
-      {classes.data?.length === 0 && <EmptyState title="Chưa có lớp nào" />}
-      {classes.data && classes.data.length > 0 && (
-        <ul className="flex flex-col gap-3">
-          {classes.data.map((classroom) => (
-            <ClassCard key={classroom.id} classroom={classroom} />
-          ))}
-        </ul>
-      )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+        <aside className="lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6">
+          <Card>
+            <h2 className="mb-4 text-lg font-semibold">Tạo lớp mới</h2>
+            <CreateClassForm classIds={classes.data?.map((classroom) => classroom.id) ?? []} />
+          </Card>
+        </aside>
+        <section aria-labelledby="class-list-title" className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
+          <h2 id="class-list-title" className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+            Lớp của tôi{classes.data ? ` (${classes.data.length})` : ''}
+          </h2>
+          {classes.isPending && <LoadingBlock />}
+          {classes.isError && <QueryError error={classes.error} onRetry={() => classes.refetch()} />}
+          {classes.data?.length === 0 && <EmptyState title="Chưa có lớp nào" />}
+          {classes.data && classes.data.length > 0 && (
+            <ul className="flex flex-col gap-3">
+              {classes.data.map((classroom) => (
+                <ClassCard key={classroom.id} classroom={classroom} />
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

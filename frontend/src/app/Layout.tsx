@@ -9,11 +9,12 @@ import { Wordmark } from '../components/common/Wordmark';
 import { useSidebarMotion } from '../components/motion/gsapMotion';
 import { usePageEnter } from '../components/motion/usePageEnter';
 import { useSmoothScroll, type ScrollMode } from '../components/motion/useSmoothScroll';
+import { ThemeToggle } from '../components/common/ThemeToggle';
 import { useMe } from '../features/auth/api';
 import { CHAT_HISTORY_EVENT, loadChatStore, saveChatStore, type ChatStore } from '../features/chat/localHistory';
 
 const sideLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition duration-200 ease-apple ${isActive ? 'bg-black/[0.06] text-gray-900' : 'text-gray-600 hover:bg-black/[0.04] hover:text-gray-900'}`;
+  `flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition duration-200 ease-apple ${isActive ? 'bg-active text-gray-900' : 'text-gray-600 hover:bg-hover hover:text-gray-900'}`;
 
 function AppNavigation({ onNavigate }: { onNavigate: () => void }) {
   return (
@@ -29,7 +30,7 @@ function AppNavigation({ onNavigate }: { onNavigate: () => void }) {
       <div className="mt-auto border-t border-hairline pt-3">
         <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500">Cài đặt &amp; hỗ trợ</div>
         <NavLink onClick={onNavigate} to="/settings" className={sideLinkClass}><Settings aria-hidden className="h-5 w-5 shrink-0" /> Cài đặt</NavLink>
-        <Link onClick={onNavigate} to="/privacy" className="flex min-h-10 items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium text-gray-600 transition duration-200 ease-apple hover:bg-black/[0.04] hover:text-gray-900"><ShieldCheck aria-hidden className="h-5 w-5 shrink-0" /> Quyền riêng tư</Link>
+        <Link onClick={onNavigate} to="/privacy" className="flex min-h-10 items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium text-gray-600 transition duration-200 ease-apple hover:bg-hover hover:text-gray-900"><ShieldCheck aria-hidden className="h-5 w-5 shrink-0" /> Quyền riêng tư</Link>
       </div>
     </>
   );
@@ -73,11 +74,11 @@ function ConversationHistory({ userId, onNavigate }: { userId: string; onNavigat
       ) : (
         <ul className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
           {[...store.conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((conversation) => (
-            <li key={conversation.id} className={`group flex items-center gap-1 rounded-[10px] transition duration-200 ease-apple ${conversation.id === activeId ? 'bg-black/[0.06]' : 'hover:bg-black/[0.04]'}`}>
+            <li key={conversation.id} className={`group flex items-center gap-1 rounded-[10px] transition duration-200 ease-apple ${conversation.id === activeId ? 'bg-active' : 'hover:bg-hover'}`}>
               <Link onClick={onNavigate} to={`/?conversation=${encodeURIComponent(conversation.id)}`} className="min-w-0 flex-1 truncate px-3 py-2.5 text-left text-sm text-gray-800" aria-current={conversation.id === activeId ? 'page' : undefined}>
                 {conversation.title}
               </Link>
-              <button type="button" aria-label={`Xóa ${conversation.title}`} title="Xóa cuộc trò chuyện" onClick={() => deleteConversation(conversation.id, conversation.title)} className="mr-1 rounded-full p-1.5 text-gray-400 opacity-60 transition hover:bg-black/[0.06] hover:text-[#ff3b30] hover:opacity-100 focus-visible:text-[#ff3b30] focus-visible:opacity-100 group-hover:opacity-100">
+              <button type="button" aria-label={`Xóa ${conversation.title}`} title="Xóa cuộc trò chuyện" onClick={() => deleteConversation(conversation.id, conversation.title)} className="mr-1 rounded-full p-1.5 text-gray-400 opacity-60 transition hover:bg-active hover:text-[#ff3b30] hover:opacity-100 focus-visible:text-[#ff3b30] focus-visible:opacity-100 group-hover:opacity-100">
                 <X aria-hidden className="h-4 w-4" />
               </button>
             </li>
@@ -133,7 +134,7 @@ export function Layout() {
 
   return (
     <div className={user ? 'flex h-dvh flex-col overflow-hidden' : 'app-backdrop flex min-h-dvh flex-col'}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
         Bỏ qua tới nội dung chính
       </a>
       {/* Signed-in desktop screens have no top bar: the sidebar carries the brand and the account. */}
@@ -145,6 +146,7 @@ export function Layout() {
             <Wordmark className="hidden h-[22px] sm:block" />
             <span className="hidden border-l border-hairline pl-3 text-xs text-gray-500 lg:block">Học thông minh hơn mỗi ngày</span>
           </Link>
+          {!user && <ThemeToggle className="ml-auto" />}
         </div>
       </header>
 

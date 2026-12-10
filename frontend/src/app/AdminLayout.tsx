@@ -1,5 +1,5 @@
 import { PanelLeftClose, PanelLeftOpen } from 'lucide';
-import { Menu, Upload, Users, type LucideIcon } from 'lucide-react';
+import { Menu, Upload, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { MorphingIcon } from '../components/motion/MorphingIcon';
@@ -21,13 +21,6 @@ const ADMIN: Workspace = {
   section: 'Quản trị',
   navLabel: 'Điều hướng quản trị',
   items: [{ to: '/admin/documents', label: 'Tải tài liệu lên', icon: Upload }],
-};
-
-const TEACHER: Workspace = {
-  title: 'Không gian giảng viên',
-  section: 'Giảng dạy',
-  navLabel: 'Điều hướng giảng viên',
-  items: [{ to: '/teacher/classes', label: 'Lớp học', icon: Users }],
 };
 
 const iconButton = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition hover:bg-fill hover:text-gray-900';
@@ -62,7 +55,7 @@ function Sidebar({ workspace, collapsed, onToggleCollapsed, onNavigate }: { work
                 className={({ isActive }) => cn(
                   'flex min-h-10 items-center gap-3 rounded-[10px] px-2.5 text-sm font-medium transition duration-200 ease-apple',
                   collapsed && 'md:justify-center md:px-0',
-                  isActive ? 'bg-black/[0.06] text-gray-900' : 'text-gray-600 hover:bg-black/[0.04] hover:text-gray-900',
+                  isActive ? 'bg-active text-gray-900' : 'text-gray-600 hover:bg-hover hover:text-gray-900',
                 )}
               >
                 <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" />
@@ -84,11 +77,11 @@ function WorkspaceLayout({ workspace }: { workspace: Workspace }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="relative flex h-dvh overflow-hidden bg-white">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+    <div className="relative flex h-dvh overflow-hidden bg-surface">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
         Bỏ qua tới nội dung chính
       </a>
-      {mobileOpen && <button type="button" aria-label="Đóng thanh bên" className="absolute inset-0 z-10 bg-gray-900/30 md:hidden" onClick={() => setMobileOpen(false)} />}
+      {mobileOpen && <button type="button" aria-label="Đóng thanh bên" className="absolute inset-0 z-10 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />}
       <aside
         className={cn(
           'absolute inset-y-0 left-0 z-20 flex w-64 shrink-0 flex-col border-r border-hairline bg-gray-100/90 backdrop-blur-2xl transition-[translate,visibility] duration-200 ease-out md:visible md:relative md:translate-x-0',
@@ -115,8 +108,4 @@ function WorkspaceLayout({ workspace }: { workspace: Workspace }) {
 
 export function AdminLayout() {
   return <WorkspaceLayout workspace={ADMIN} />;
-}
-
-export function TeacherLayout() {
-  return <WorkspaceLayout workspace={TEACHER} />;
 }

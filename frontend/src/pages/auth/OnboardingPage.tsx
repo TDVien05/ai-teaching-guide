@@ -70,7 +70,7 @@ export function OnboardingPage() {
                         'flex h-14 cursor-pointer select-none items-center justify-center rounded-2xl border text-[17px] font-semibold transition-all duration-200 ease-apple has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent-700/30',
                         grade === g
                           ? 'border-accent-700 bg-accent-700 text-white shadow-[0_8px_20px_-8px_rgb(0_113_227/0.6)]'
-                          : 'border-hairline bg-white text-gray-900 hover:bg-gray-50 active:scale-[0.97]',
+                          : 'border-hairline bg-surface text-gray-900 hover:bg-gray-50 active:scale-[0.97]',
                       )}
                     >
                       <input type="radio" name="grade" value={g} checked={grade === g} onChange={() => setGrade(g)} className="sr-only" />
@@ -78,7 +78,7 @@ export function OnboardingPage() {
                     </label>
                   ))}
                 </div>
-                {fieldErrors.grade && <p className="mt-1 text-[13px] text-[#d70015]">{fieldErrors.grade}</p>}
+                {fieldErrors.grade && <p className="mt-1 text-[13px] text-[#d70015] dark:text-[#ff8a80]">{fieldErrors.grade}</p>}
               </fieldset>
               {update.isError && !fieldErrors.displayName && !fieldErrors.grade && <Alert tone="error">{errorMessage(update.error)}</Alert>}
               <Button type="submit" loading={update.isPending} disabled={!displayName.trim() || !grade}>

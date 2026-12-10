@@ -7,19 +7,23 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ChartColumn, ListChecks as ListChecksIcon, MessageCircleQuestion as MessageCircleQuestionIcon, Minus, Plus } from 'lucide';
-import { type ReactNode, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { Link } from 'react-router';
 import { ROLE_HOME } from '../../app/roles';
 import { MorphingIcon } from '../../components/motion/MorphingIcon';
+import SpecularButton from '../../components/motion/SpecularButton';
 import { collapseFaq, expandFaq, useLandingMotion, useTabMotion } from '../../components/motion/useLandingMotion';
 import { useSmoothScroll } from '../../components/motion/useSmoothScroll';
 import { FeatureBento } from '../../components/common/FeatureBento';
 import { TutorIcon } from '../../components/common/TutorIcon';
+import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { Wordmark } from '../../components/common/Wordmark';
-import { buttonVariants } from '../../components/ui';
 import { useMe } from '../../features/auth/api';
 import { cn } from '../../lib/utils';
+
+/** WebGL light streaks behind the hero. Loaded on demand; it pauses off screen and stays still under reduced motion. */
+const Lightfall = lazy(() => import('../../components/motion/Lightfall'));
 
 function Section({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
   return (
@@ -47,7 +51,7 @@ const NAV_LINKS = [
 
 function LandingNav({ signedIn, home }: { signedIn: boolean; home: string }) {
   return (
-    <header className="glass-dark fixed inset-x-0 top-0 z-40 border-b border-white/10">
+    <header className="keep-light glass-dark fixed inset-x-0 top-0 z-40 border-b border-white/10">
       <nav aria-label="Điều hướng trang giới thiệu" className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link to="/welcome" className="flex items-center gap-2 text-white">
           <Wordmark className="h-[20px] text-accent-500" />
@@ -63,12 +67,13 @@ function LandingNav({ signedIn, home }: { signedIn: boolean; home: string }) {
           </li>
         </ul>
         <div className="flex items-center gap-2">
+          <ThemeToggle className="text-gray-300 hover:text-white" />
           {signedIn ? (
-            <Link to={home} className={buttonVariants({ variant: 'inverse', size: 'sm' })}>Vào lớp học</Link>
+            <SpecularButton to={home} size="sm">Vào lớp học</SpecularButton>
           ) : (
             <>
               <Link to="/login" className="hidden rounded-full px-3.5 py-1.5 text-[13px] font-medium text-gray-300 transition hover:text-white sm:block">Đăng nhập</Link>
-              <Link to="/register" className={buttonVariants({ variant: 'inverse', size: 'sm' })}>Bắt đầu</Link>
+              <SpecularButton to="/register" size="sm">Bắt đầu</SpecularButton>
             </>
           )}
         </div>
@@ -113,7 +118,22 @@ function ChatPreview() {
 
 function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
   return (
-    <section className="relative overflow-hidden bg-black pb-24 pt-32 text-center sm:pt-40">
+    <section className="keep-light relative overflow-hidden bg-black pb-24 pt-32 text-center sm:pt-40">
+      <div aria-hidden className="absolute inset-0 [mask-image:linear-gradient(to_bottom,#000_50%,transparent_100%)]">
+        <Suspense fallback={null}>
+          <Lightfall
+            colors={['#2997ff', '#0071e3', '#8fc2fa']}
+            backgroundColor="#0a1a33"
+            speed={0.25}
+            streakCount={2}
+            density={0.6}
+            backgroundGlow={0.18}
+            opacity={0.85}
+            mouseInteraction={false}
+            holdToWarp={false}
+          />
+        </Suspense>
+      </div>
       <div aria-hidden className="hero-grid absolute inset-0" />
       {/* A few lit grid cells, as quiet texture. Static. */}
       <div aria-hidden className="absolute inset-0 hidden sm:block">
@@ -170,11 +190,11 @@ function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
 
         <div data-hero-in className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {signedIn ? (
-            <Link to={home} className={buttonVariants({ variant: 'inverse', className: 'w-56' })}>Vào lớp học <ArrowRight aria-hidden className="h-4 w-4" /></Link>
+            <SpecularButton to={home} size="md" className="w-56">Vào lớp học <ArrowRight aria-hidden className="h-4 w-4" /></SpecularButton>
           ) : (
             <>
-              <Link to="/register" className={buttonVariants({ variant: 'inverse', className: 'w-48' })}>Bắt đầu học</Link>
-              <Link to="/login" className={buttonVariants({ className: 'w-48' })}>Đăng nhập</Link>
+              <SpecularButton to="/register" size="md" className="w-48">Bắt đầu học</SpecularButton>
+              <SpecularButton to="/login" size="md" className="w-48">Đăng nhập</SpecularButton>
             </>
           )}
         </div>
@@ -199,7 +219,7 @@ function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
 
 function GradeStrip() {
   return (
-    <div className="border-y border-white/10 bg-black">
+    <div className="keep-light border-y border-white/10 bg-black">
       <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-8 sm:flex-row sm:justify-between sm:px-6">
         <p className="text-[13px] text-gray-500">Dành riêng cho môn Ngữ văn THCS</p>
         <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
@@ -268,12 +288,12 @@ function HowItWorks() {
   const copyRef = useRef<HTMLDivElement>(null);
   useTabMotion(tabsRef, shotsRef, copyRef, active);
   return (
-    <Section id="cach-hoc" className="bg-white py-24 sm:py-32">
+    <Section id="cach-hoc" className="bg-surface py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading eyebrow="Cách học" title="Ba bước, theo nhịp của em" />
         <div ref={tabsRef} role="tablist" aria-label="Các bước học" className="relative mx-auto mt-12 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-fill p-1">
           {/* The white pill slides between tabs with GSAP; without motion it simply jumps. */}
-          <span aria-hidden data-tab-indicator className="absolute inset-y-1 left-0 rounded-full bg-white shadow-apple" />
+          <span aria-hidden data-tab-indicator className="absolute inset-y-1 left-0 rounded-full bg-surface shadow-apple" />
           {STEPS.map((item, index) => (
             <button
               key={item.key}
@@ -359,7 +379,7 @@ const PRINCIPLES: { value?: number; text?: string; label: string; note: string }
 
 function Principles() {
   return (
-    <Section className="bg-black py-24 sm:py-32">
+    <Section className="keep-light bg-black py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading eyebrow="Nguyên tắc" title="Những con số nói lên cách chúng tôi dạy" dark>
           Trợ giảng được xây dựng để em hiểu bài, không phải để làm bài thay em.
@@ -401,7 +421,7 @@ function Faq() {
     <Section id="hoi-dap" className="bg-gray-100 py-24 sm:py-32">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <SectionHeading eyebrow="Hỏi đáp" title="Câu hỏi thường gặp" />
-        <div className="mt-12 overflow-hidden rounded-[28px] bg-white shadow-apple">
+        <div className="mt-12 overflow-hidden rounded-[28px] bg-surface shadow-apple">
           {FAQ.map((item) => (
             <details
               key={item.q}
@@ -447,7 +467,7 @@ function FinalCta({ signedIn, home }: { signedIn: boolean; home: string }) {
   return (
     <Section className="bg-gray-100 pb-24 sm:pb-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden rounded-[32px] bg-black px-6 py-16 text-center sm:px-12 sm:py-20">
+        <div className="relative overflow-hidden keep-light rounded-[32px] bg-black px-6 py-16 text-center sm:px-12 sm:py-20">
           <div aria-hidden className="hero-grid absolute inset-0" />
           <div aria-hidden className="absolute left-1/2 top-0 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-accent-700/25 blur-[100px]" />
           <div className="relative">
@@ -457,9 +477,9 @@ function FinalCta({ signedIn, home }: { signedIn: boolean; home: string }) {
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-[17px] leading-7 text-gray-400">Tạo tài khoản và bắt đầu với câu hỏi đầu tiên của em ngay hôm nay.</p>
             <div className="mt-8 flex justify-center">
-              <Link to={signedIn ? home : '/register'} className={buttonVariants({ variant: 'inverse', className: 'w-52' })}>
+              <SpecularButton to={signedIn ? home : '/register'} size="md" className="w-52">
                 {signedIn ? 'Vào lớp học' : 'Tạo tài khoản'} <ArrowRight aria-hidden className="h-4 w-4" />
-              </Link>
+              </SpecularButton>
             </div>
           </div>
         </div>

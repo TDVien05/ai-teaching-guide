@@ -8,10 +8,10 @@ const ICONS = { error: XCircle, info: Info, success: CheckCircle2, warning: Aler
 const alertVariants = cva('flex gap-3 rounded-2xl px-4 py-3 text-sm', {
   variants: {
     tone: {
-      error: 'bg-[#ff3b30]/10 text-[#b3261e]',
+      error: 'bg-[#ff3b30]/10 text-[#b3261e] dark:text-[#ff8a80]',
       info: 'bg-accent-700/10 text-accent-900',
-      success: 'bg-[#34c759]/12 text-[#1d7a36]',
-      warning: 'bg-[#ff9500]/12 text-[#8a4b00]',
+      success: 'bg-[#34c759]/12 text-[#1d7a36] dark:text-[#6fdc8c]',
+      warning: 'bg-[#ff9500]/12 text-[#8a4b00] dark:text-[#ffb340]',
     },
   },
   defaultVariants: { tone: 'info' },

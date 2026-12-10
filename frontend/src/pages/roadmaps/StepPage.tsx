@@ -19,7 +19,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   const mine = message.sender === 'STUDENT';
   return (
     <li data-message data-mine={mine} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-[22px] px-4 py-2.5 text-[15px] ${mine ? 'rounded-br-md bg-accent-700 text-white' : 'rounded-bl-md bg-white text-gray-900 shadow-apple'}`}>
+      <div className={`max-w-[85%] rounded-[22px] px-4 py-2.5 text-[15px] ${mine ? 'rounded-br-md bg-accent-700 text-white' : 'rounded-bl-md bg-surface text-gray-900 shadow-apple'}`}>
         {/* Always render as plain text; never render HTML from the AI or the student. */}
         {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
         <p className={`mt-1 text-[11px] ${mine ? 'text-accent-100' : 'text-gray-500'}`}>

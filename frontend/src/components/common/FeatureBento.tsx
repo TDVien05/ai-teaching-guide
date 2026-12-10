@@ -43,7 +43,7 @@ function Stage({ children, className }: { children: ReactNode; className?: strin
   );
 }
 
-const tile = 'rounded-2xl border border-hairline bg-white shadow-[0_8px_24px_-12px_rgb(0_0_0/0.18)]';
+const tile = 'rounded-2xl border border-hairline bg-surface shadow-[0_8px_24px_-12px_rgb(0_0_0/0.18)]';
 
 function StudentDot() {
   return <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-700 text-[11px] font-semibold text-white">Em</span>;
@@ -246,7 +246,7 @@ export function FeatureBento() {
           key={title}
           data-reveal-item
           className={cn(
-            'group flex flex-col rounded-[24px] border border-hairline bg-white p-6 shadow-apple transition-shadow duration-300 ease-apple hover:shadow-apple-lg sm:p-7',
+            'group flex flex-col rounded-[24px] border border-hairline bg-surface p-6 shadow-apple transition-shadow duration-300 ease-apple hover:shadow-apple-lg sm:p-7',
             wide ? 'lg:col-span-3' : 'lg:col-span-2',
           )}
         >
