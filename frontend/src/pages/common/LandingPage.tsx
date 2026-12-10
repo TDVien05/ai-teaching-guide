@@ -1,22 +1,27 @@
 import {
   ArrowRight,
+  BookOpen,
   BookOpenCheck,
-  ChevronRight,
-  GraduationCap,
+  Feather,
+  Heart,
+  Lightbulb,
+  PenLine,
+  Star,
   Quote,
-  Sparkles,
 } from 'lucide-react';
 import { ChartColumn, ListChecks as ListChecksIcon, MessageCircleQuestion as MessageCircleQuestionIcon, Minus, Plus } from 'lucide';
 import { lazy, type ReactNode, Suspense, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
+import { useIsDark } from '../../lib/theme';
 import { Link } from 'react-router';
 import { ROLE_HOME } from '../../app/roles';
 import { MorphingIcon } from '../../components/motion/MorphingIcon';
-import SpecularButton from '../../components/motion/SpecularButton';
+import SpecularButton, { type SpecularButtonProps } from '../../components/motion/SpecularButton';
+import { ReflectiveCard } from '../../components/motion/ReflectiveCard';
+import SplitText from '../../components/motion/SplitText';
 import { collapseFaq, expandFaq, useLandingMotion, useTabMotion } from '../../components/motion/useLandingMotion';
 import { useSmoothScroll } from '../../components/motion/useSmoothScroll';
 import { FeatureBento } from '../../components/common/FeatureBento';
-import { TutorIcon } from '../../components/common/TutorIcon';
 import { ThemeToggle } from '../../components/common/ThemeToggle';
 import { Wordmark } from '../../components/common/Wordmark';
 import { useMe } from '../../features/auth/api';
@@ -24,6 +29,12 @@ import { cn } from '../../lib/utils';
 
 /** WebGL light streaks behind the hero. Loaded on demand; it pauses off screen and stays still under reduced motion. */
 const Lightfall = lazy(() => import('../../components/motion/Lightfall'));
+
+/** The landing page's button: white glass on dark, solid blue on light. */
+function ThemedButton(props: SpecularButtonProps) {
+  const dark = useIsDark();
+  return <SpecularButton {...(dark ? {} : { tint: '#0071e3', tintOpacity: 0.92, textColor: '#ffffff' })} {...props} />;
+}
 
 function Section({ id, className, children }: { id?: string; className?: string; children: ReactNode }) {
   return (
@@ -33,12 +44,12 @@ function Section({ id, className, children }: { id?: string; className?: string;
   );
 }
 
-function SectionHeading({ eyebrow, title, children, dark = false }: { eyebrow: string; title: string; children?: ReactNode; dark?: boolean }) {
+function SectionHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
     <div className="mx-auto max-w-2xl text-center">
-      <p className={cn('text-[13px] font-semibold uppercase tracking-[0.08em]', dark ? 'text-accent-500' : 'text-accent-800')}>{eyebrow}</p>
-      <h2 className={cn('mt-3 text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[44px]', dark ? 'text-white' : 'text-gray-900')}>{title}</h2>
-      {children && <p className={cn('mt-4 text-pretty text-[17px] leading-7', dark ? 'text-gray-400' : 'text-gray-600')}>{children}</p>}
+      <p className={'text-[13px] font-semibold uppercase tracking-[0.08em] text-accent-800'}>{eyebrow}</p>
+      <h2 className="mt-3 text-balance text-[32px] font-semibold leading-[1.1] tracking-[-0.03em] text-gray-900 sm:text-[44px]">{title}</h2>
+      {children && <p className="mt-4 text-pretty text-[17px] leading-7 text-gray-600">{children}</p>}
     </div>
   );
 }
@@ -51,29 +62,29 @@ const NAV_LINKS = [
 
 function LandingNav({ signedIn, home }: { signedIn: boolean; home: string }) {
   return (
-    <header className="keep-light glass-dark fixed inset-x-0 top-0 z-40 border-b border-white/10">
-      <nav aria-label="Điều hướng trang giới thiệu" className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Link to="/welcome" className="flex items-center gap-2 text-white">
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-transparent bg-surface/5 backdrop-blur-[3px]">
+      <nav aria-label="Điều hướng trang giới thiệu" className="relative flex h-14 items-center justify-between gap-4 px-4 sm:px-8 lg:px-12">
+        <Link to="/welcome" className="flex items-center gap-2 text-gray-900">
           <Wordmark className="h-[20px] text-accent-500" />
         </Link>
-        <ul className="hidden items-center gap-7 text-[13px] text-gray-300 md:flex">
+        <ul className="hidden items-center gap-7 text-[13px] text-gray-700 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
-              <a href={link.href} className="transition duration-200 ease-apple hover:text-white">{link.label}</a>
+              <a href={link.href} className="transition duration-200 ease-apple hover:text-gray-900">{link.label}</a>
             </li>
           ))}
           <li>
-            <Link to="/privacy" className="transition duration-200 ease-apple hover:text-white">Quyền riêng tư</Link>
+            <Link to="/privacy" className="transition duration-200 ease-apple hover:text-gray-900">Quyền riêng tư</Link>
           </li>
         </ul>
         <div className="flex items-center gap-2">
-          <ThemeToggle className="text-gray-300 hover:text-white" />
+          <ThemeToggle className="text-gray-700 hover:text-gray-900" />
           {signedIn ? (
-            <SpecularButton to={home} size="sm">Vào lớp học</SpecularButton>
+            <ThemedButton to={home} size="sm">Vào lớp học</ThemedButton>
           ) : (
             <>
-              <Link to="/login" className="hidden rounded-full px-3.5 py-1.5 text-[13px] font-medium text-gray-300 transition hover:text-white sm:block">Đăng nhập</Link>
-              <SpecularButton to="/register" size="sm">Bắt đầu</SpecularButton>
+              <Link to="/login" className="hidden rounded-full px-3.5 py-1.5 text-[13px] font-medium text-gray-700 transition hover:text-gray-900 sm:block">Đăng nhập</Link>
+              <ThemedButton to="/register" size="sm">Bắt đầu</ThemedButton>
             </>
           )}
         </div>
@@ -82,45 +93,48 @@ function LandingNav({ signedIn, home }: { signedIn: boolean; home: string }) {
   );
 }
 
-/** A static picture of the tutor at work. It shows the product's rule: guide one step at a time, never hand over the answer. */
-function ChatPreview() {
+const HERO_SPLIT = {
+  className: 'text-gray-900',
+  splitType: 'chars',
+  effect: 'wave',
+  ease: 'back.out(2.6)',
+  trigger: 'load',
+  delay: 40,
+  duration: 1.1,
+} as const;
+
+const DOODLES = [
+  { Icon: BookOpen, pos: 'left-[9%] top-[24%]', tone: 'text-sky-500 bg-sky-100', size: 'h-14 w-14', rotate: '-rotate-12' },
+  { Icon: Lightbulb, pos: 'right-[11%] top-[20%]', tone: 'text-amber-500 bg-amber-100', size: 'h-14 w-14', rotate: 'rotate-12' },
+  { Icon: PenLine, pos: 'left-[17%] top-[62%]', tone: 'text-violet-500 bg-violet-100', size: 'h-12 w-12', rotate: 'rotate-6' },
+  { Icon: Heart, pos: 'right-[16%] top-[60%]', tone: 'text-rose-400 bg-rose-100', size: 'h-12 w-12', rotate: '-rotate-6' },
+  { Icon: Feather, pos: 'left-[4%] top-[44%]', tone: 'text-emerald-500 bg-emerald-100', size: 'h-10 w-10', rotate: 'rotate-12' },
+  { Icon: Star, pos: 'right-[5%] top-[42%]', tone: 'text-yellow-500 bg-yellow-100', size: 'h-10 w-10', rotate: '-rotate-12' },
+] as const;
+
+/** Soft pastel icons behind the hero. Light theme only, static, and hidden on narrow screens so they never crowd the text. */
+function HeroDoodles() {
   return (
-    <div className="relative mx-auto mt-16 w-full max-w-3xl">
-      <div aria-hidden className="absolute -inset-x-10 -top-10 bottom-0 rounded-[48px] bg-accent-700/25 blur-3xl" />
-      <figure className="relative overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.04] shadow-apple-lg backdrop-blur-2xl">
-        <div className="flex items-center gap-2 border-b border-white/10 px-5 py-3">
-          <span aria-hidden className="h-3 w-3 rounded-full bg-[#ff5f57]" />
-          <span aria-hidden className="h-3 w-3 rounded-full bg-[#febc2e]" />
-          <span aria-hidden className="h-3 w-3 rounded-full bg-[#28c840]" />
-          <figcaption className="ml-3 text-[13px] font-medium text-gray-400">Trợ giảng Ngữ văn · ví dụ minh hoạ</figcaption>
-        </div>
-        <div className="space-y-4 px-5 py-6 text-left text-[15px] leading-6 sm:px-8">
-          <div className="flex justify-end">
-            <p className="max-w-[80%] rounded-[22px] rounded-br-md bg-accent-700 px-4 py-2.5 text-white">
-              Câu “Công cha như núi Thái Sơn” dùng biện pháp tu từ gì ạ? Em chưa nhận ra.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <TutorIcon className="mt-1 h-8 w-8" />
-            <div className="max-w-[85%] rounded-[22px] rounded-bl-md bg-white/10 px-4 py-3 text-gray-100">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.06em] text-accent-500">Bước 1/3</p>
-              <p>Mình cùng tìm nhé. Trong câu có một từ đang nối “công cha” với “núi Thái Sơn”. Em thử tìm từ đó xem. Nó gợi em nghĩ đến biện pháp nào?</p>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <p className="max-w-[80%] rounded-[22px] rounded-br-md bg-accent-700 px-4 py-2.5 text-white">Là từ “như” ạ! Vậy là…</p>
-          </div>
-        </div>
-      </figure>
+    <div aria-hidden className="pointer-events-none absolute inset-0 hidden sm:block dark:sm:hidden">
+      {DOODLES.map(({ Icon, pos, tone, size, rotate }) => (
+        <span
+          key={pos}
+          className={cn('absolute flex items-center justify-center rounded-[22px] shadow-[0_10px_24px_-12px_rgb(0_0_0/0.25)] ring-1 ring-white/70', pos, tone, size, rotate)}
+        >
+          <Icon className="h-1/2 w-1/2" strokeWidth={2} />
+        </span>
+      ))}
     </div>
   );
 }
 
 function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
+  const dark = useIsDark();
   return (
-    <section className="keep-light relative overflow-hidden bg-black pb-24 pt-32 text-center sm:pt-40">
+    <section className="relative flex min-h-[100svh] flex-col justify-center overflow-hidden bg-surface pb-16 pt-24 text-center">
       <div aria-hidden className="absolute inset-0 [mask-image:linear-gradient(to_bottom,#000_50%,transparent_100%)]">
-        <Suspense fallback={null}>
+        {!dark && <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgb(41_151_255/0.22),transparent_70%)]" />}
+        {dark && <Suspense fallback={null}>
           <Lightfall
             colors={['#2997ff', '#0071e3', '#8fc2fa']}
             backgroundColor="#0a1a33"
@@ -132,38 +146,19 @@ function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
             mouseInteraction={false}
             holdToWarp={false}
           />
-        </Suspense>
+        </Suspense>}
       </div>
-      <div aria-hidden className="hero-grid absolute inset-0" />
-      {/* A few lit grid cells, as quiet texture. Static. */}
-      <div aria-hidden className="absolute inset-0 hidden sm:block">
-        <span className="absolute left-[12%] top-[22%] h-16 w-16 bg-white/[0.035]" />
-        <span className="absolute right-[16%] top-[30%] h-16 w-16 bg-white/[0.035]" />
-        <span className="absolute left-[22%] top-[58%] h-16 w-16 bg-white/[0.025]" />
-        <span className="absolute right-[24%] top-[64%] h-16 w-16 bg-white/[0.025]" />
-      </div>
+      <div aria-hidden className="hero-grid-themed absolute inset-0" />
+      <HeroDoodles />
       <div aria-hidden data-parallax="160" className="absolute left-1/2 top-24 h-80 w-[46rem] -translate-x-1/2 rounded-full bg-accent-700/20 blur-[120px]" />
 
       <div className="relative mx-auto max-w-5xl px-4 sm:px-6">
         <div data-hero-copy>
-        <Link
-          to={signedIn ? home : '/register'}
-          data-hero-in
-          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] py-1.5 pl-2 pr-3 text-[13px] text-gray-300 backdrop-blur transition duration-200 ease-apple hover:border-white/20 hover:text-white"
-        >
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent-700 text-white">
-            <Sparkles aria-hidden className="h-3 w-3" />
-          </span>
-          <span className="sm:hidden">Gợi mở từng bước · lớp 6–9</span>
-          <span className="hidden sm:inline">Trợ giảng gợi mở từng bước cho học sinh lớp 6–9</span>
-          <ChevronRight aria-hidden className="h-3.5 w-3.5" />
-        </Link>
-
-        <h1 className="mt-8 text-balance text-[40px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[72px] lg:text-[88px]">
-          <span data-hero-line className="text-hero inline-block">Học Ngữ văn</span>
+        <h1 className="text-balance text-[40px] font-semibold leading-[1.08] tracking-[-0.045em] sm:text-[72px] lg:text-[88px]">
+          <SplitText tag="span" text="Học Ngữ văn" {...HERO_SPLIT} accentColor={dark ? '#8fd0ff' : '#2997ff'} />
           <br />
-          <span data-hero-line className="relative inline-block">
-            <span className="text-hero">theo cách của em</span>
+          <span className="relative inline-block">
+            <SplitText tag="span" text="theo cách của em" {...HERO_SPLIT} accentColor={dark ? '#8fd0ff' : '#2997ff'} delay={35} />
             <svg aria-hidden viewBox="0 0 600 40" preserveAspectRatio="none" className="absolute -bottom-3 left-0 h-5 w-full sm:-bottom-4 sm:h-7">
               <path
                 d="M4 28 C 120 8, 260 6, 380 18 S 560 34, 596 12"
@@ -184,53 +179,30 @@ function Hero({ signedIn, home }: { signedIn: boolean; home: string }) {
           </span>
         </h1>
 
-        <p data-hero-in className="mx-auto mt-10 max-w-2xl text-pretty text-[17px] leading-7 text-gray-400 sm:text-[21px] sm:leading-8">
+        <p data-hero-in className="mx-auto mt-10 max-w-2xl text-pretty text-[17px] leading-7 text-gray-600 sm:text-[21px] sm:leading-8">
           Trợ giảng AI đặt câu hỏi gợi mở, chia bài thành từng bước nhỏ và chờ em tự nghĩ. Không có bài văn mẫu, không làm hộ.
         </p>
 
         <div data-hero-in className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
           {signedIn ? (
-            <SpecularButton to={home} size="md" className="w-56">Vào lớp học <ArrowRight aria-hidden className="h-4 w-4" /></SpecularButton>
+            <ThemedButton to={home} size="md" className="w-56">Vào lớp học <ArrowRight aria-hidden className="h-4 w-4" /></ThemedButton>
           ) : (
             <>
-              <SpecularButton to="/register" size="md" className="w-48">Bắt đầu học</SpecularButton>
-              <SpecularButton to="/login" size="md" className="w-48">Đăng nhập</SpecularButton>
+              <ThemedButton to="/register" size="md" className="w-48">Bắt đầu học</ThemedButton>
+              <ThemedButton to="/login" size="md" className="w-48">Đăng nhập</ThemedButton>
             </>
           )}
         </div>
 
-        <p data-hero-in className="mx-auto mt-6 inline-flex max-w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-left text-[14px] text-gray-300">
+        <p data-hero-in className="mx-auto mt-6 inline-flex max-w-full items-center gap-3 rounded-2xl border border-hairline bg-fill px-4 py-2.5 text-left text-[14px] text-gray-700">
           <Quote aria-hidden className="h-4 w-4 shrink-0 text-accent-500" />
           <span className="truncate">Công cha như núi Thái Sơn, nghĩa mẹ như nước trong nguồn chảy ra.</span>
           <span className="hidden shrink-0 text-xs text-gray-500 sm:inline">Ca dao</span>
         </p>
 
         </div>
-
-        <div data-hero-media>
-          <div data-hero-in>
-            <ChatPreview />
-          </div>
-        </div>
       </div>
     </section>
-  );
-}
-
-function GradeStrip() {
-  return (
-    <div className="keep-light border-y border-white/10 bg-black">
-      <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-8 sm:flex-row sm:justify-between sm:px-6">
-        <p className="text-[13px] text-gray-500">Dành riêng cho môn Ngữ văn THCS</p>
-        <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
-          {[6, 7, 8, 9].map((grade) => (
-            <li key={grade} className="flex items-center gap-2 text-[17px] font-semibold tracking-tight text-gray-300">
-              <GraduationCap aria-hidden className="h-5 w-5 text-gray-500" /> Lớp {grade}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
   );
 }
 
@@ -288,7 +260,7 @@ function HowItWorks() {
   const copyRef = useRef<HTMLDivElement>(null);
   useTabMotion(tabsRef, shotsRef, copyRef, active);
   return (
-    <Section id="cach-hoc" className="bg-surface py-24 sm:py-32">
+    <Section id="cach-hoc" className="border-t border-hairline bg-gray-100 py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading eyebrow="Cách học" title="Ba bước, theo nhịp của em" />
         <div ref={tabsRef} role="tablist" aria-label="Các bước học" className="relative mx-auto mt-12 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-fill p-1">
@@ -316,12 +288,13 @@ function HowItWorks() {
           id={`panel-${step.key}`}
           role="tabpanel"
           aria-labelledby={`tab-${step.key}`}
-          className="mt-10 grid items-center gap-10 rounded-[28px] bg-gray-100 p-5 sm:p-8 lg:grid-cols-[1.25fr_1fr] lg:gap-12 lg:p-10"
+          className="mt-10"
         >
+          <ReflectiveCard tilt={2} className="grid items-center gap-10 p-5 sm:p-8 lg:grid-cols-[1.25fr_1fr] lg:gap-12 lg:p-10">
           {/* Real screens of the app, captured with sample data. All three stay mounted so switching tabs cross-fades. */}
-          <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-b from-gray-950 to-gray-900 p-4 shadow-apple-lg sm:p-8">
-            <div aria-hidden className="absolute left-1/2 top-1/3 h-56 w-[80%] -translate-x-1/2 rounded-full bg-accent-700/30 blur-[90px]" />
-            <figure className="relative overflow-hidden rounded-xl border border-white/10 bg-white shadow-[0_30px_80px_-20px_rgb(0_0_0/0.8)]">
+          <div className="relative overflow-hidden rounded-2xl p-2 sm:p-4">
+            <div aria-hidden className="absolute left-1/2 top-1/2 h-64 w-[80%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent-100/60 blur-2xl" />
+            <figure className="relative overflow-hidden rounded-2xl border border-hairline bg-surface shadow-[0_8px_24px_-12px_rgb(0_0_0/0.18)] transition duration-500 ease-apple group-hover:-translate-y-1">
               <div className="flex items-center gap-1.5 border-b border-hairline bg-gray-100 px-3 py-2">
                 <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
                 <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
@@ -348,8 +321,8 @@ function HowItWorks() {
             </figure>
           </div>
           <div>
-            <span className="flex h-12 w-12 items-center justify-center rounded-[16px] bg-accent-700 text-white shadow-[0_14px_36px_-10px_rgb(0_113_227/0.7)]">
-              <MorphingIcon icon={step.icon} size={24} spring="bouncy" />
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-700/10 text-accent-700 transition duration-300 ease-apple group-hover:bg-accent-700 group-hover:text-white">
+              <MorphingIcon icon={step.icon} size={20} spring="bouncy" />
             </span>
             <div ref={copyRef}>
             <p className="mt-5 text-[13px] font-semibold uppercase tracking-[0.08em] text-accent-800">Bước {active + 1}</p>
@@ -364,44 +337,93 @@ function HowItWorks() {
             </ul>
             </div>
           </div>
+          </ReflectiveCard>
         </div>
       </div>
     </Section>
   );
 }
 
-const PRINCIPLES: { value?: number; text?: string; label: string; note: string }[] = [
-  { value: 4, label: 'khối lớp', note: 'Từ lớp 6 đến lớp 9' },
-  { value: 1, label: 'môn học', note: 'Chỉ Ngữ văn, để làm thật tốt một việc' },
-  { value: 0, label: 'bài văn mẫu', note: 'Em tự viết, trợ giảng chỉ gợi ý' },
-  { text: '1/N', label: 'mỗi lượt một bước', note: 'Chờ em trả lời rồi mới gợi ý tiếp' },
+type Metric = { label: string; value: number; suffix?: string; percent: number };
+
+const SCOPE_METRICS: Metric[] = [
+  { label: 'Khối lớp', value: 4, percent: 100 },
+  { label: 'Môn học', value: 1, percent: 100 },
 ];
+
+const PROMISE_METRICS: Metric[] = [
+  { label: 'Bài văn mẫu', value: 0, percent: 0 },
+  { label: 'Bước mỗi lượt', value: 1, suffix: '/N', percent: 22 },
+];
+
+const PRINCIPLE_NOTES = [
+  'Từ lớp 6 đến lớp 9',
+  'Chỉ Ngữ văn, để làm thật tốt một việc',
+  'Em tự viết, trợ giảng chỉ gợi ý',
+  'Chờ em trả lời rồi mới gợi ý tiếp',
+];
+
+/** A small uppercase heading with a short accent underline. Used instead of pill-shaped labels. */
+function UnderlinedHeading({ children }: { children: ReactNode }) {
+  return (
+    <h3 className="inline-block border-b-2 border-accent-500 pb-1 text-[13px] font-semibold uppercase tracking-[0.08em] text-gray-900">{children}</h3>
+  );
+}
+
+/** One metric: its label, a slider line with a knob at the value, and the number itself. */
+function MetricRow({ metric }: { metric: Metric }) {
+  return (
+    <li className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-4 text-[14px] text-gray-800">
+      <span>{metric.label}</span>
+      <span aria-hidden className="relative block h-px bg-gray-300">
+        <span className="absolute inset-y-0 left-0 block bg-accent-500" style={{ width: `${metric.percent}%`, height: 2, top: -0.5 }} />
+        <span
+          className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent-500 bg-surface"
+          style={{ left: `${metric.percent}%` }}
+        />
+      </span>
+      <span className="text-right text-[20px] font-semibold tabular-nums tracking-tight text-gray-900">
+        <span aria-hidden="true" data-count={metric.value}>{metric.value}</span>
+        <span className="sr-only">{metric.value}</span>
+        {metric.suffix && <span className="text-[13px] font-medium text-gray-500">{metric.suffix}</span>}
+      </span>
+    </li>
+  );
+}
 
 function Principles() {
   return (
-    <Section className="keep-light bg-black py-24 sm:py-32">
+    <Section className="border-y border-hairline bg-surface py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <SectionHeading eyebrow="Nguyên tắc" title="Những con số nói lên cách chúng tôi dạy" dark>
-          Trợ giảng được xây dựng để em hiểu bài, không phải để làm bài thay em.
-        </SectionHeading>
-        <ul className="mt-16 grid gap-px overflow-hidden rounded-[28px] border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-          {PRINCIPLES.map((item) => (
-            <li key={item.label} data-reveal-item className="bg-black p-8">
-              <p className="text-[56px] font-semibold leading-none tracking-[-0.04em] text-white">
-                {item.value !== undefined ? (
-                  <>
-                    <span aria-hidden="true" data-count={item.value}>{item.value}</span>
-                    <span className="sr-only">{item.value}</span>
-                  </>
-                ) : (
-                  item.text
-                )}
-              </p>
-              <p className="mt-3 text-[17px] font-semibold text-gray-200">{item.label}</p>
-              <p className="mt-1 text-[14px] leading-6 text-gray-500">{item.note}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="max-w-2xl">
+          <UnderlinedHeading>Nguyên tắc</UnderlinedHeading>
+          <h2 className="mt-5 text-balance text-[32px] font-semibold leading-[1.15] tracking-[-0.03em] text-gray-900 sm:text-[44px]">
+            Những con số nói lên cách chúng tôi dạy
+          </h2>
+          <p className="mt-4 text-pretty text-[17px] leading-7 text-gray-600">Trợ giảng được xây dựng để em hiểu bài, không phải để làm bài thay em.</p>
+        </div>
+        <div data-reveal-item className="mt-12">
+          <ReflectiveCard tilt={2} className="grid gap-10 p-6 sm:p-10 lg:grid-cols-3 lg:gap-14">
+            <div>
+              <UnderlinedHeading>Phạm vi</UnderlinedHeading>
+              <ul className="mt-8 space-y-6">
+                {SCOPE_METRICS.map((metric) => <MetricRow key={metric.label} metric={metric} />)}
+              </ul>
+            </div>
+            <div>
+              <UnderlinedHeading>Cam kết</UnderlinedHeading>
+              <ul className="mt-8 space-y-6">
+                {PROMISE_METRICS.map((metric) => <MetricRow key={metric.label} metric={metric} />)}
+              </ul>
+            </div>
+            <div>
+              <UnderlinedHeading>Cách dạy</UnderlinedHeading>
+              <ul className="mt-8 space-y-3 text-[14px] leading-6 text-gray-600">
+                {PRINCIPLE_NOTES.map((note) => <li key={note}>{note}</li>)}
+              </ul>
+            </div>
+          </ReflectiveCard>
+        </div>
       </div>
     </Section>
   );
@@ -467,19 +489,19 @@ function FinalCta({ signedIn, home }: { signedIn: boolean; home: string }) {
   return (
     <Section className="bg-gray-100 pb-24 sm:pb-32">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="relative overflow-hidden keep-light rounded-[32px] bg-black px-6 py-16 text-center sm:px-12 sm:py-20">
-          <div aria-hidden className="hero-grid absolute inset-0" />
+        <div className="relative overflow-hidden rounded-[32px] border border-hairline bg-surface px-6 py-16 shadow-apple text-center sm:px-12 sm:py-20">
+          <div aria-hidden className="hero-grid-themed absolute inset-0" />
           <div aria-hidden className="absolute left-1/2 top-0 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-accent-700/25 blur-[100px]" />
           <div className="relative">
             <Wordmark className="mx-auto h-9 text-accent-500 sm:h-11" />
-            <h2 className="mt-6 text-balance text-[32px] font-semibold leading-tight tracking-[-0.03em] text-white sm:text-[48px]">
+            <h2 className="mt-6 text-balance text-[32px] font-semibold leading-tight tracking-[-0.03em] text-gray-900 sm:text-[48px]">
               Sẵn sàng tự học Ngữ văn?
             </h2>
-            <p className="mx-auto mt-4 max-w-xl text-[17px] leading-7 text-gray-400">Tạo tài khoản và bắt đầu với câu hỏi đầu tiên của em ngay hôm nay.</p>
+            <p className="mx-auto mt-4 max-w-xl text-[17px] leading-7 text-gray-600">Tạo tài khoản và bắt đầu với câu hỏi đầu tiên của em ngay hôm nay.</p>
             <div className="mt-8 flex justify-center">
-              <SpecularButton to={signedIn ? home : '/register'} size="md" className="w-52">
+              <ThemedButton to={signedIn ? home : '/register'} size="md" className="w-52">
                 {signedIn ? 'Vào lớp học' : 'Tạo tài khoản'} <ArrowRight aria-hidden className="h-4 w-4" />
-              </SpecularButton>
+              </ThemedButton>
             </div>
           </div>
         </div>
@@ -516,11 +538,10 @@ export function LandingPage() {
   const signedIn = Boolean(me.data);
   const home = me.data ? ROLE_HOME[me.data.role] : '/';
   return (
-    <div ref={pageRef} className="min-h-dvh bg-black">
+    <div ref={pageRef} className="min-h-dvh bg-surface">
       <LandingNav signedIn={signedIn} home={home} />
       <main id="main" ref={contentRef}>
         <Hero signedIn={signedIn} home={home} />
-        <GradeStrip />
         <Features />
         <HowItWorks />
         <Principles />
