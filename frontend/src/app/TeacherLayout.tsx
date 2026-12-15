@@ -1,4 +1,4 @@
-import { ClipboardList, MessageSquare, Users } from 'lucide-react';
+import { CalendarDays, ClipboardList, MessageSquare, Users } from 'lucide-react';
 import { WorkspaceLayout, type NavGroup } from '../components/common/WorkspaceLayout';
 import { useTeacherClasses } from '../features/classes/api';
 
@@ -12,6 +12,7 @@ export function TeacherLayout() {
       entries: [
         { key: 'classes', to: '/teacher/classes', label: 'Lớp học', icon: Users, end: true, count: classes.data?.length },
         { key: 'assignments', to: '/teacher/assignments', label: 'Bài tập', icon: ClipboardList, end: true },
+        { key: 'schedule', to: '/teacher/schedule', label: 'Lịch dạy', icon: CalendarDays },
       ],
     },
     {

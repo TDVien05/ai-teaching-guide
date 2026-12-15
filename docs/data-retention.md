@@ -24,6 +24,8 @@
 | AI usage metadata (task, model, tokens, latency, cost, outcome) | `llm_usage` | Quotas, cost, reliability | 13 months, no content; deleting a user sets `user_id` → NULL | ✅ recorded; ⏳ 13-month deletion job |
 | Safety events (event type only) | `safety_events` | Tracking violation rates | 13 months, no content | ⏳ Phase 3 |
 | Student reports and teachers' feedback about the system | `feedback_reports` | Improving guardrails and the system | With the account (cascade delete). Admins see a teacher's feedback text without the sender's name | ✅ |
+| Weekly class schedule (weekday, times, term dates, room, note) | `class_schedules` | The teacher's timetable and its Google Calendar events | With the class (cascade delete) | ✅ |
+| Teacher's Google refresh token | `teacher_google_links` (encrypted with `GOOGLE_TOKEN_KEY`) | Creating and removing the teacher's calendar events | Deleted when the teacher unlinks, when Google reports it invalid, or with the account. Events already in the teacher's Google Calendar are not deleted | ✅ |
 | Application logs | container stdout | Operations | Per the log driver configuration; **never** contain assignments, file content, chat or passwords | ✅ |
 | Raw prompts / raw completions | **not stored** | | | ✅ policy |
 

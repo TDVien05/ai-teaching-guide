@@ -34,6 +34,8 @@ export interface NavGroup {
   /** A status line shown above the entries, such as "loading". */
   note?: string;
   entries: NavEntry[];
+  /** Sit at the bottom of the sidebar, under whatever grows (the first pinned group takes the free space above it). */
+  pin?: boolean;
   /** Extra content under the entries, such as a list. Hidden while the sidebar is collapsed. */
   content?: ReactNode;
 }
@@ -89,9 +91,10 @@ function SidebarNav({ label, groups, collapsed, onNavigate }: { label: string; g
   const { pathname } = useLocation();
 
   return (
-    <nav aria-label={label} className="flex-1 overflow-y-auto p-2">
+    <nav aria-label={label} className="flex flex-1 flex-col overflow-y-auto p-2 pb-3">
       {groups.map((group, index) => (
-        <div key={group.title ?? index} className="pb-1">
+        // Each group is its own section, set apart by space only.
+        <div key={group.title ?? index} className={cn(index > 0 && 'mt-4', group.pin && !groups.slice(0, index).some((g) => g.pin) && 'mt-auto pt-4')}>
           {group.title && (
             <p className={cn('flex h-8 items-center px-2 text-xs font-medium text-gray-500 transition-[margin,opacity] duration-200 ease-linear motion-reduce:transition-none', collapsed && 'md:-mt-8 md:opacity-0')}>
               {group.title}
