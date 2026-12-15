@@ -267,3 +267,22 @@ export interface StaffFeedback {
   senderRole: 'TEACHER';
   createdAt: string;
 }
+
+/** One weekly session of a class. Times are "HH:mm:ss" wall-clock times; weekday is 1 (Monday) to 7 (Sunday). */
+export interface ScheduleItem {
+  id: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  startsOn: string;
+  endsOn: string;
+  room: string | null;
+  note: string | null;
+  /** The session exists as a recurring event in the teacher's Google Calendar. */
+  synced: boolean;
+}
+
+export interface GoogleStatus {
+  configured: boolean;
+  linked: boolean;
+}

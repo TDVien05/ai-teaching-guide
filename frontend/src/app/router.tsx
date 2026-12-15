@@ -8,6 +8,7 @@ import { TeacherAssignmentsPage, TeacherClassworkPage } from '../pages/classwork
 import { TeacherClassesPage } from '../pages/classes/TeacherClassesPage';
 import { AdminFeedbackPage } from '../pages/feedback/AdminFeedbackPage';
 import { TeacherFeedbackPage } from '../pages/feedback/TeacherFeedbackPage';
+import { TeacherSchedulePage } from '../pages/schedule/TeacherSchedulePage';
 import { ConfirmPromptPage } from '../pages/assignments/ConfirmPromptPage';
 import { AssignmentsPage } from '../pages/assignments/AssignmentsPage';
 import { CreateAssignmentPage } from '../pages/assignments/CreateAssignmentPage';
@@ -55,6 +56,7 @@ export const routes = [
           { path: 'classes', element: <TeacherClassesPage /> },
           { path: 'classes/:classId', element: <TeacherClassworkPage /> },
           { path: 'assignments', element: <TeacherAssignmentsPage /> },
+          { path: 'schedule', element: <TeacherSchedulePage /> },
           { path: 'feedback', element: <TeacherFeedbackPage /> },
         ],
       },

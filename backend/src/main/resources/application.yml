@@ -87,6 +87,18 @@ app:
     max-requests-per-user-per-day: ${LLM_MAX_REQUESTS_PER_USER_PER_DAY:30}
     # deny = only route to providers that do not store or train on data (recommended for student data)
     provider-data-collection: ${LLM_PROVIDER_DATA_COLLECTION:deny}
+  google:
+    # Linking a teacher's Google Calendar. Empty is valid: the schedule still works, linking is just unavailable.
+    # token-key encrypts the stored refresh tokens: use a long random value and never change it casually.
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+    redirect-uri: ${GOOGLE_REDIRECT_URI:}
+    token-key: ${GOOGLE_TOKEN_KEY:}
+    # The URLs below only change in tests, which point them at a fake server.
+    auth-url: ${GOOGLE_AUTH_URL:https://accounts.google.com/o/oauth2/v2/auth}
+    token-url: ${GOOGLE_TOKEN_URL:https://oauth2.googleapis.com/token}
+    revoke-url: ${GOOGLE_REVOKE_URL:https://oauth2.googleapis.com/revoke}
+    api-base-url: ${GOOGLE_API_BASE_URL:https://www.googleapis.com/calendar/v3}
   embedding:
     # Separate embedding model (OpenAI-compatible /embeddings). Empty -> no vectors, keyword search only.
     model: ${EMBEDDING_MODEL:}

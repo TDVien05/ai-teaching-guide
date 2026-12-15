@@ -29,13 +29,15 @@ public class TeacherClassService {
 
     private final ClassroomRepository classes;
     private final ClassMemberRepository members;
+    private final TeacherScheduleService schedules;
     private final PasswordEncoder passwordEncoder;
     private final SecureRandom random = new SecureRandom();
 
     public TeacherClassService(ClassroomRepository classes, ClassMemberRepository members,
-                               PasswordEncoder passwordEncoder) {
+                               TeacherScheduleService schedules, PasswordEncoder passwordEncoder) {
         this.classes = classes;
         this.members = members;
+        this.schedules = schedules;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -74,10 +76,14 @@ public class TeacherClassService {
         log.info("Class member removed");
     }
 
-    /** Memberships go with the class (database cascade). */
-    @Transactional
+    /**
+     * Memberships and schedule rows go with the class (database cascade). The Google events do not, so they are removed
+     * first, outside the transaction.
+     */
     public void delete(UUID teacherId, UUID classId) {
-        classes.delete(owned(teacherId, classId));
+        Classroom classroom = owned(teacherId, classId);
+        schedules.removeEventsOfClass(teacherId, classId);
+        classes.delete(classroom);
         log.info("Class deleted");
     }
 

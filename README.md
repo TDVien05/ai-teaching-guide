@@ -257,6 +257,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` 
 | Delete originals after 7 days, clean up orphan files, reprocess unfinished work after restart | ✅ |
 | Ownership on every endpoint (404, other users' resources are never revealed) | ✅ tested |
 | Self-marked step progress, statistics, feedback reports | ✅ |
+| **Weekly class schedule** with optional Google Calendar linking (OAuth, one recurring event per session) | ✅ tested against a fake Google; **not tried with a real Google account** (needs credentials) |
 | **Teacher submission status table** (who has and has not submitted, with the text on request) and **system feedback**: teachers send it, admins read it | ✅ tested with fake data, not with a real class |
 | Vietnamese UI for all MVP screens + upload + search | ✅ |
 | **Roadmap generation** (`roadmap.txt` prompt + `retrieveContext`, schema + leakage validation) | ⏳ Phase 2: currently returns 503 |

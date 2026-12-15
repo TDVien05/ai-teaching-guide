@@ -59,6 +59,8 @@ Students often do not know where to start, so they copy ready-made answers witho
 
 **Change approved 2026-12-15 (teacher feedback, admin inbox; widens the admin scope above):** a teacher can send feedback about the system (`BUG` or `OTHER`, up to 1000 characters; no student names). Admins can read it, newest first, as category, text, time and the sender's role only, never the sender's name or id. A teacher also sees, for each of their assignments, which current members have and have not submitted (a view of the display names, join dates and submissions already visible to them).
 
+**Change requested by the owner 2026-12-15 (class schedule and Google Calendar; not yet reviewed):** a teacher can set the weekly schedule of each class (weekday, times, term dates, room or link, note) and link their own Google account so each session becomes a recurring event in their Google Calendar. Only the class name, room and note are sent to Google; never student data. The app stores the teacher's Google refresh token, encrypted, until they unlink. This is the first service that holds a user's credentials for another provider and the first teacher feature that writes outside the app, so it needs a review before real use.
+
 ## 2. Users and UX principles
 
 **Primary users:** students in grades 6–9 with different levels of understanding. **Indirect users:** parents/teachers may guide usage, but the MVP has no dedicated lesson management role for them. Teachers can additionally run classes (§1, 2026-12-08); this is not lesson management.

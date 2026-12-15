@@ -13,6 +13,7 @@ import { buttonVariants } from '../components/ui';
 
 const LEARNING: NavGroup = {
   title: 'Học tập cùng AI',
+  pin: true,
   entries: [
     { key: 'chat', to: '/', label: 'Trợ giảng Ngữ văn', icon: TutorIcon, end: true },
     { key: 'assignments', to: '/assignments', label: 'Bài tập & lộ trình', icon: MapIcon },
@@ -24,6 +25,7 @@ const LEARNING: NavGroup = {
 
 const SETTINGS: NavGroup = {
   title: 'Cài đặt & hỗ trợ',
+  pin: true,
   entries: [
     { key: 'settings', to: '/settings', label: 'Cài đặt', icon: Settings },
     { key: 'privacy', to: '/privacy', label: 'Quyền riêng tư', icon: ShieldCheck },
@@ -139,7 +141,7 @@ export function Layout() {
         title="Học tập cùng AI"
         navLabel="Điều hướng học tập"
         top={newChat}
-        groups={[LEARNING, history, SETTINGS]}
+        groups={[history, LEARNING, SETTINGS]}
         main={
           <main ref={mainRef} id="main" className={isChatHome ? 'min-h-0 min-w-0 flex-1 overflow-hidden' : 'app-backdrop min-h-0 min-w-0 flex-1 overflow-y-auto'}>
             {/* One wrapper for Lenis and the page transition. Signed-in pages scroll it, footer included. */}
