@@ -39,15 +39,6 @@ export function useUploadDocument() {
   return { ...mutation, transferPercent };
 }
 
-/** Starts or retries the knowledge graph of a stored document. */
-export function useBuildGraph() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api<LibraryDocument>(`/admin/documents/${id}/knowledge-graph`, { method: 'POST' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: documentsKey }),
-  });
-}
-
 export function useDeleteDocument() {
   const qc = useQueryClient();
   return useMutation({

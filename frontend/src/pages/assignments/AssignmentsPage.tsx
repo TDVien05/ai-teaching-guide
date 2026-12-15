@@ -5,7 +5,7 @@ import { QueryError } from '../../components/common/QueryError';
 import { Reveal } from '../../components/motion/Reveal';
 import SpotlightCard from '../../components/motion/SpotlightCard';
 import { AssignmentStatusBadge } from '../../components/common/StatusBadges';
-import { Button, EmptyState, LoadingBlock, PageHeader } from '../../components/ui';
+import { Button, EmptyState, LoadingBlock, PageHeader, buttonVariants } from '../../components/ui';
 import { useAssignments } from '../../features/assignments/api';
 import { SUBJECT } from '../../lib/constants';
 import { formatDate } from '../../lib/format';
@@ -19,14 +19,14 @@ export function AssignmentsPage() {
       <PageHeader
         title="Bài Ngữ văn & lộ trình"
         description="Chọn một bài để tiếp tục học, xem tiến độ hoặc nhờ AI chia nhỏ thành các bước."
-        action={<Link to="/assignments/new" className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent-700 px-5 py-2 text-[15px] font-medium text-white transition duration-200 ease-apple hover:bg-accent-600 active:scale-[0.97]">＋ Thêm bài tập</Link>}
+        action={<Link to="/assignments/new" className={buttonVariants()}>＋ Thêm bài tập</Link>}
       />
       {assignments.isPending ? <LoadingBlock /> : assignments.isError ? (
         <QueryError error={assignments.error} onRetry={() => assignments.refetch()} />
       ) : assignments.data.items.length === 0 ? (
         <EmptyState
           title="Chưa có bài tập nào"
-          action={<Link to="/assignments/new" className="inline-flex min-h-11 items-center rounded-full bg-accent-700 px-5 py-2 text-[15px] font-medium text-white transition duration-200 ease-apple hover:bg-accent-600 active:scale-[0.97]">Thêm bài tập đầu tiên</Link>}
+          action={<Link to="/assignments/new" className={buttonVariants()}>Thêm bài tập đầu tiên</Link>}
         >
           Thêm đề bài bằng chữ hoặc tải ảnh/PDF lên để bắt đầu lộ trình học cùng AI.
         </EmptyState>
@@ -43,8 +43,8 @@ export function AssignmentsPage() {
               return (
                 <li key={assignment.id} className="min-w-0">
                   <Reveal index={index} className="h-full">
-                  <Link to={href} className="group block h-full rounded-3xl transition duration-300 ease-apple hover:-translate-y-0.5">
-                    <SpotlightCard theme="light" spotlightColor="#0071e3" intensity={0.5} className="h-full rounded-3xl p-5">
+                  <Link to={href} className="group block h-full rounded-xl transition duration-300 ease-apple hover:-translate-y-0.5">
+                    <SpotlightCard theme="light" spotlightColor="#0071e3" intensity={0.5} className="h-full rounded-xl p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <h2 className="line-clamp-2 break-words text-base font-semibold text-gray-900 group-hover:text-accent-800">{assignment.title}</h2>
@@ -73,7 +73,7 @@ export function AssignmentsPage() {
             })}
           </ul>
           {assignments.data.totalPages > 1 && (
-            <nav aria-label="Phân trang bài tập" className="mt-6 flex items-center justify-between rounded-full border border-hairline bg-surface p-2 shadow-apple">
+            <nav aria-label="Phân trang bài tập" className="mt-6 flex items-center justify-between surface p-2">
               <Button variant="secondary" disabled={page === 0} onClick={() => setPage((value) => value - 1)}>Trang trước</Button>
               <span className="text-sm text-gray-500">Trang {page + 1} / {assignments.data.totalPages}</span>
               <Button variant="secondary" disabled={page + 1 >= assignments.data.totalPages} onClick={() => setPage((value) => value + 1)}>Trang sau</Button>

@@ -8,7 +8,7 @@ import { MarkdownContent } from '../../components/common/MarkdownContent';
 import { Reveal } from '../../components/motion/Reveal';
 import SplitText from '../../components/motion/SplitText';
 import { TutorIcon } from '../../components/common/TutorIcon';
-import { Button } from '../../components/ui';
+import { Button, InputGroup, InputGroupAddon, InputGroupTextarea } from '../../components/ui';
 import { useMe } from '../../features/auth/api';
 import { useSendGeneralMessage } from '../../features/chat/api';
 import { CHAT_HISTORY_EVENT, loadChatStore, newConversation, newId, saveChatStore, type ChatStore, type LocalMessage } from '../../features/chat/localHistory';
@@ -140,7 +140,7 @@ export function DashboardPage() {
   return (
     <div className="relative flex h-full min-h-0 w-full overflow-hidden bg-surface">
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface">
-        <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-hairline bg-white/95 px-4 backdrop-blur md:px-6">
+        <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-hairline bg-surface/95 px-4 backdrop-blur md:px-6">
           <div className="flex items-center gap-2">
             <TutorIcon className="h-11 w-11" />
             <span>
@@ -200,12 +200,16 @@ export function DashboardPage() {
           )}
         </div>
 
-        <div className="w-full shrink-0 border-t border-gray-100 bg-white/95 px-4 pb-3 pt-3 backdrop-blur sm:px-6">
+        <div className="w-full shrink-0 border-t border-hairline bg-surface/95 px-4 pb-3 pt-3 backdrop-blur sm:px-6">
           <div className="w-full">
-            {(send.isError || jobError) && <p role="alert" className="mb-2 rounded-2xl bg-[#ff3b30]/10 px-3 py-2 text-sm text-[#b3261e] dark:text-[#ff8a80]">{jobError || send.error?.message}</p>}
-            <form onSubmit={onSubmit} className="chat-composer glass flex items-end gap-2 rounded-[26px] border border-hairline p-2 shadow-apple transition duration-200 ease-apple">
-              <textarea aria-label="Tin nhắn cho trợ giảng" placeholder="Hỏi về môn Ngữ văn" value={draft} maxLength={2000} rows={1} disabled={send.isPending || Boolean(pendingJobId)} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="max-h-40 min-h-10 flex-1 resize-y border-0 bg-transparent px-3 py-2.5 text-base leading-6 text-gray-900 outline-none placeholder:text-gray-400 disabled:cursor-wait disabled:opacity-60" />
-              <Button type="submit" aria-label="Gửi tin nhắn" disabled={!draft.trim() || send.isPending || Boolean(pendingJobId)} className="h-11 min-h-11 w-11 rounded-full p-0"><MorphingIcon icon={send.isPending || pendingJobId ? Ellipsis : ArrowUp} size={20} strokeWidth={2.25} /></Button>
+            {(send.isError || jobError) && <p role="alert" className="mb-2 rounded-lg bg-[#ff3b30]/10 px-3 py-2 text-sm text-[#b3261e] dark:text-[#ff8a80]">{jobError || send.error?.message}</p>}
+            <form onSubmit={onSubmit} className="contents">
+              <InputGroup className="glass flex-nowrap items-end rounded-xl border-hairline p-2 shadow-apple">
+              <InputGroupTextarea aria-label="Tin nhắn cho trợ giảng" placeholder="Hỏi về môn Ngữ văn" value={draft} maxLength={2000} rows={1} disabled={send.isPending || Boolean(pendingJobId)} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} className="max-h-40 min-h-10 w-auto leading-6 disabled:cursor-wait disabled:opacity-60" />
+              <InputGroupAddon align="inline-end" className="p-0">
+                <Button type="submit" aria-label="Gửi tin nhắn" disabled={!draft.trim() || send.isPending || Boolean(pendingJobId)} size="icon" className="shrink-0 p-0"><MorphingIcon icon={send.isPending || pendingJobId ? Ellipsis : ArrowUp} size={20} strokeWidth={2.25} /></Button>
+              </InputGroupAddon>
+              </InputGroup>
             </form>
             <p className="mt-2 text-center text-[11px] text-gray-400">AI có thể mắc lỗi. Em hãy kiểm tra lại thông tin quan trọng.</p>
           </div>

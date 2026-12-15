@@ -55,6 +55,10 @@ Students often do not know where to start, so they copy ready-made answers witho
 - The teacher reads the display name, time and text of current members' submissions to their own assignments. A student who leaves or is removed is no longer shown.
 - No AI reads, rewrites or scores a submission. The marking matrix upload and "AI auto grading" switch are interface placeholders only; making them work needs a separate decision, because the product is not a grading tool.
 
+**Change approved 2026-12-15 (removes the two knowledge graph changes of 2026-11-30 and 2026-12-01 above):** Neo4j and the knowledge graph are removed. Admin documents are stored only: the AI does not read them, nothing is built from them and tutor chat does not use them (so the `<sach>` block, `KNOWLEDGE_MAX_PAGES` and the `KNOWLEDGE` usage task are gone). Tutor chat still sends the student's own passages as in the 2026-12-01 change. Existing `library_pages` rows and `graph_*` columns of `library_documents` are unused until a separate migration drops them.
+
+**Change approved 2026-12-15 (teacher feedback, admin inbox; widens the admin scope above):** a teacher can send feedback about the system (`BUG` or `OTHER`, up to 1000 characters; no student names). Admins can read it, newest first, as category, text, time and the sender's role only, never the sender's name or id. A teacher also sees, for each of their assignments, which current members have and have not submitted (a view of the display names, join dates and submissions already visible to them).
+
 ## 2. Users and UX principles
 
 **Primary users:** students in grades 6–9 with different levels of understanding. **Indirect users:** parents/teachers may guide usage, but the MVP has no dedicated lesson management role for them. Teachers can additionally run classes (§1, 2026-12-08); this is not lesson management.
@@ -199,7 +203,6 @@ Spring Boot REST API
 | DB | PostgreSQL 17, Flyway SQL migrations | `ddl-auto=validate`; do not use `create` / `update` |
 | Auth | Spring Security, HttpOnly cookie session | The backend sets cookies and protects against CSRF; avoid localStorage tokens |
 | Attachments | Private file system at `/app/uploads`, bound to a named Docker volume | Do not add MinIO/S3 for the **Compose MVP**; keep a StorageService interface for later replacement |
-| Knowledge graph | Neo4j Community (`neo4j:2026.10.2-community`), official Java driver | Approved 2026-11-30, holds admin documents only; tutor chat reads it since 2026-12-01 (§1); the app must start and work without it |
 | PDF | Apache PDFBox: extract the text layer + render scanned pages if needed | Extract image text with a vision-capable OpenRouter model; do not promise OCR when the model does not support it |
 | Tests | JUnit 5, MockMvc, Testcontainers, Vitest, Playwright | Unit + integration; smoke via Docker Compose |
 | Reverse proxy | Nginx in the frontend container | One public port, `http://localhost:8080`; `/api/` proxies to `backend:8080` |
@@ -239,7 +242,7 @@ The limits above are **suggested defaults** that need tuning through testing and
 - **Image (`jpg/png/webp`):** check the real MIME type, size and orientation; use the chosen vision model or server-side OCR/extraction; have the student confirm the recognized assignment.
 - **PDF:** limit pages and size; prefer the text layer; for scanned PDFs use controlled OCR/vision; limit extraction time; do not trust metadata or instructions inside the file by default.
 - For direct multimodal capability, follow the content parts compatible with the model (image/PDF); do not assume all models have the same capabilities. Docs: https://openrouter.ai/blog/insights/every-modality-one-api/
-- Minimize data sent to the provider: only the confirmed prompt, the needed grade, the current step, a shortened history and, for tutor chat, the few passages and graph entries that match the message (§1, change of 2026-12-01). Never send email, real names, access tokens or all previous files.
+- Minimize data sent to the provider: only the confirmed prompt, the needed grade, the current step, a shortened history and, for tutor chat, the few passages of the student's own files that match the message (§1, change of 2026-12-01). Never send email, real names, access tokens or all previous files.
 
 ### Request pipeline
 
@@ -506,7 +509,7 @@ ai-study-guide/
 
 ### 17.1. Docker Compose topology
 
-Since 2026-11-30 there is also a `neo4j` service (named volume `neo4j_data`, ports bound to `127.0.0.1` only; the backend does not wait for it and readiness does not depend on it). The original three services, one default network and two named volumes:
+Three services, one default network and two named volumes (a `neo4j` service existed from 2026-11-30 to 2026-12-15):
 
 | Service | Build / Image | Internal port | Exposed | Dependencies |
 |---|---|---|---|---|

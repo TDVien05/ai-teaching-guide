@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
-import type { ClassSubmission, Classwork, ClassworkItem, DraftText, TeacherClasswork } from '../../lib/api/types';
+import type { ClassSubmissionStatus, Classwork, ClassworkItem, DraftText, TeacherClasswork } from '../../lib/api/types';
 
 const studentKey = ['classwork'] as const;
 /** Nested under the teacher's classes key, so removing a member or a class also refreshes these. */
@@ -30,10 +30,11 @@ export function useDeleteClasswork(classId: string) {
   });
 }
 
-export function useSubmissions(classId: string, id: string) {
+/** Every current member with their submission to one assignment. */
+export function useSubmissionStatus(classId: string, id: string) {
   return useQuery({
-    queryKey: [...teacherKey(classId), id, 'submissions'],
-    queryFn: () => api<ClassSubmission[]>(`/teacher/classes/${classId}/assignments/${id}/submissions`),
+    queryKey: [...teacherKey(classId), id, 'status'],
+    queryFn: () => api<ClassSubmissionStatus[]>(`/teacher/classes/${classId}/assignments/${id}/status`),
   });
 }
 

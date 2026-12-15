@@ -1,6 +1,7 @@
 package com.aistudyguide.repo.classwork;
 
 import com.aistudyguide.dto.response.ClassSubmissionResponse;
+import com.aistudyguide.dto.response.SubmissionStatusResponse;
 import com.aistudyguide.entity.classwork.ClassSubmission;
 import java.time.Instant;
 import java.util.List;
@@ -35,4 +36,19 @@ public interface ClassSubmissionRepository extends JpaRepository<ClassSubmission
             order by s.submittedAt
             """)
     List<ClassSubmissionResponse> findForTeacher(UUID assignmentId);
+
+    /**
+     * Every current member of the class, with their submission to the assignment if there is one. Callers must have
+     * checked that the assignment is in a class of the teacher.
+     */
+    @Query("""
+            select new com.aistudyguide.dto.response.SubmissionStatusResponse(m.id, u.displayName, m.joinedAt,
+                s.submittedAt, s.content)
+            from ClassMember m
+            join User u on u.id = m.studentId
+            left join ClassSubmission s on s.studentId = m.studentId and s.assignmentId = :assignmentId
+            where m.classId = :classId
+            order by u.displayName, m.joinedAt
+            """)
+    List<SubmissionStatusResponse> findStatus(UUID classId, UUID assignmentId);
 }

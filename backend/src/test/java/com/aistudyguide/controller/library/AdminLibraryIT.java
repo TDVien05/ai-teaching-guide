@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.aistudyguide.IntegrationTestBase;
 import com.aistudyguide.controller.attachment.PdfFixtures;
 import com.aistudyguide.entity.auth.User;
-import com.aistudyguide.entity.library.GraphStep;
 import com.aistudyguide.entity.library.LibraryDocument;
 import com.aistudyguide.entity.library.UploadStep;
 import com.aistudyguide.services.library.LibraryUploadProcessor;
@@ -105,15 +104,13 @@ class AdminLibraryIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.title").value("Ca dao quê hương"))
                 .andExpect(jsonPath("$.status").value("PROCESSING"))
                 .andExpect(jsonPath("$.stepsDone").value(1))
-                .andExpect(jsonPath("$.steps.length()").value(UploadStep.values().length + GraphStep.values().length))
+                .andExpect(jsonPath("$.steps.length()").value(UploadStep.values().length))
                 .andExpect(jsonPath("$.currentStep").value("CHECK_TYPE"))
                 .andExpect(jsonPath("$.storageKey").doesNotExist())
                 .andReturn()).get("id").asText());
         JsonNode done = awaitProcessing(admin, id);
-        // No Neo4j here: the file is stored and the document says why it has no graph.
-        assertThat(done.get("status").asText()).isEqualTo("STORED");
+        assertThat(done.get("status").asText()).isEqualTo("READY");
         assertThat(done.get("stepsDone").asInt()).isEqualTo(UploadStep.values().length);
-        assertThat(done.get("errorCode").asText()).isEqualTo("KNOWLEDGE_GRAPH_NOT_CONFIGURED");
         assertThat(done.get("currentStep").isNull()).isTrue();
         assertThat(done.get("pageCount").asInt()).isEqualTo(1);
         LibraryDocument saved = documents.findById(id).orElseThrow();

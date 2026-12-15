@@ -33,7 +33,7 @@ export function OnboardingPage() {
         <Wordmark className="h-[20px] text-gray-900" />
         <button
           type="button"
-          className="rounded-full px-3 py-1.5 text-[13px] font-medium text-gray-500 transition hover:bg-fill hover:text-gray-900"
+          className="rounded-lg px-3 py-1.5 text-[13px] font-medium text-gray-500 transition hover:bg-fill hover:text-gray-900"
           onClick={() => logout.mutate(undefined, { onSettled: () => navigate('/login', { replace: true }) })}
           disabled={logout.isPending}
         >
@@ -67,7 +67,7 @@ export function OnboardingPage() {
                     <label
                       key={g}
                       className={cn(
-                        'flex h-14 cursor-pointer select-none items-center justify-center rounded-2xl border text-[17px] font-semibold transition-all duration-200 ease-apple has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent-700/30',
+                        'flex h-14 cursor-pointer select-none items-center justify-center rounded-lg border text-[17px] font-semibold transition-all duration-200 ease-apple has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-accent-700/30',
                         grade === g
                           ? 'border-accent-700 bg-accent-700 text-white shadow-[0_8px_20px_-8px_rgb(0_113_227/0.6)]'
                           : 'border-hairline bg-surface text-gray-900 hover:bg-gray-50 active:scale-[0.97]',

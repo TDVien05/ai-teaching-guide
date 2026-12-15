@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { jsonResponse, mockFetch, renderRoute } from '../../test/utils';
@@ -80,5 +80,34 @@ describe('classwork', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Nộp bài' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Đã hết hạn nộp bài');
     expect(screen.getByLabelText('Bài làm của em')).toHaveValue('Bài của em');
+  });
+
+  it('shows who has and has not submitted, with the submitted text on request', async () => {
+    const due = '2020-01-01T00:00:00Z';
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+      'GET /api/v1/teacher/classes/c1/assignments': () => jsonResponse([{ ...work, dueAt: due, submissionCount: 1 }]),
+      'GET /api/v1/teacher/classes/c1/assignments/a1/status': () => jsonResponse([
+        { memberId: 'm1', displayName: 'Mèo Con', joinedAt: '2019-12-01T00:00:00Z', submittedAt: '2019-12-30T00:00:00Z', content: 'Bài làm của em.' },
+        { memberId: 'm2', displayName: 'Cún Con', joinedAt: '2019-12-01T00:00:00Z', submittedAt: null, content: null },
+        { memberId: 'm3', displayName: 'Thỏ Con', joinedAt: '2020-02-01T00:00:00Z', submittedAt: null, content: null },
+      ]),
+    });
+    renderRoute('/teacher/classes/c1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tình trạng nộp bài (1 đã nộp)' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã nộp 1/3 học sinh');
+    const table = screen.getByRole('table', { name: 'Tình trạng nộp bài của từng học sinh' });
+    expect(within(screen.getByRole('row', { name: /Mèo Con/ })).getByText('Đã nộp')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /Cún Con/ })).getByText('Quá hạn')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /Thỏ Con/ })).getByText('Vào lớp sau hạn')).toBeInTheDocument();
+    // Only a submitted text can be opened.
+    expect(within(table).getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByText('Bài làm của em.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Xem bài làm của Mèo Con' }));
+    expect(within(screen.getByRole('dialog', { name: 'Bài làm · Mèo Con' })).getByText('Bài làm của em.')).toBeInTheDocument();
+    // The table keeps its size: the text is in the drawer, not in a row.
+    expect(within(table).queryByText('Bài làm của em.')).not.toBeInTheDocument();
   });
 });

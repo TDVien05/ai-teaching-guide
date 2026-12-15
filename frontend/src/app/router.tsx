@@ -6,6 +6,8 @@ import { ClassesPage } from '../pages/classes/ClassesPage';
 import { ClassworkDetailPage, ClassworkListPage } from '../pages/classwork/ClassworkPage';
 import { TeacherAssignmentsPage, TeacherClassworkPage } from '../pages/classwork/TeacherClassworkPage';
 import { TeacherClassesPage } from '../pages/classes/TeacherClassesPage';
+import { AdminFeedbackPage } from '../pages/feedback/AdminFeedbackPage';
+import { TeacherFeedbackPage } from '../pages/feedback/TeacherFeedbackPage';
 import { ConfirmPromptPage } from '../pages/assignments/ConfirmPromptPage';
 import { AssignmentsPage } from '../pages/assignments/AssignmentsPage';
 import { CreateAssignmentPage } from '../pages/assignments/CreateAssignmentPage';
@@ -37,6 +39,7 @@ export const routes = [
         children: [
           { index: true, element: <Navigate to="/admin/documents" replace /> },
           { path: 'documents', element: <AdminDocumentsPage /> },
+          { path: 'feedback', element: <AdminFeedbackPage /> },
         ],
       },
     ],
@@ -52,6 +55,7 @@ export const routes = [
           { path: 'classes', element: <TeacherClassesPage /> },
           { path: 'classes/:classId', element: <TeacherClassworkPage /> },
           { path: 'assignments', element: <TeacherAssignmentsPage /> },
+          { path: 'feedback', element: <TeacherFeedbackPage /> },
         ],
       },
     ],

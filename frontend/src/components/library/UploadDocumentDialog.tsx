@@ -6,7 +6,7 @@ import type { Grade } from '../../lib/api/types';
 import { GRADES, LIBRARY_MAX_FILE_MB } from '../../lib/constants';
 import { animateIn } from '../motion/gsapMotion';
 import { Alert, Button, SelectField, TextField } from '../ui';
-import { GraphResult, progressSummary, ProgressTrack, UploadTaskList } from './UploadProgress';
+import { progressSummary, ProgressTrack, UploadTaskList } from './UploadProgress';
 
 interface UploadDocumentDialogProps {
   initialGrade: Grade;
@@ -70,7 +70,7 @@ export function UploadDocumentDialog({ initialGrade, onClose, onUploaded }: Uplo
       <form onSubmit={onSubmit} className="flex h-full flex-col" noValidate>
         <div className="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
           <h2 id={headingId} className="text-[17px] font-semibold tracking-tight text-gray-900">{accepted ? 'Tiến trình tải lên' : 'Tải tài liệu mới'}</h2>
-          <button type="button" aria-label="Đóng" disabled={upload.isPending} onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-full text-gray-500 transition hover:bg-fill disabled:opacity-40">
+          <button type="button" aria-label="Đóng" disabled={upload.isPending} onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-fill disabled:opacity-40">
             <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
@@ -81,8 +81,6 @@ export function UploadDocumentDialog({ initialGrade, onClose, onUploaded }: Uplo
             <ProgressTrack done={accepted.stepsDone} total={accepted.steps.length} failed={accepted.status === 'FAILED'} label="Tiến trình xử lý" />
             <UploadTaskList document={accepted} />
             {accepted.status === 'FAILED' && <Alert tone="error">{accepted.errorMessage}</Alert>}
-            {accepted.status === 'STORED' && accepted.errorMessage && <Alert tone="warning">{accepted.errorMessage}</Alert>}
-            <GraphResult document={accepted} />
             {accepted.status === 'PROCESSING' && <p className="text-xs text-gray-500">Bạn có thể đóng khung này, hệ thống vẫn tiếp tục xử lý. Tiến trình cũng hiện trong danh sách.</p>}
           </div>
         ) : (
@@ -99,7 +97,7 @@ export function UploadDocumentDialog({ initialGrade, onClose, onUploaded }: Uplo
             type="file"
             accept="application/pdf,.pdf"
             error={fileError}
-            hint={`Tệp PDF tối đa ${LIBRARY_MAX_FILE_MB} MB. Sau khi lưu, ảnh từng trang được gửi tới dịch vụ AI để dựng đồ thị tri thức (mỗi trang tốn phí). Chỉ tải lên tài liệu bạn được phép sử dụng theo cách này.`}
+            hint={`Tệp PDF tối đa ${LIBRARY_MAX_FILE_MB} MB. Chỉ tải lên tài liệu bạn được phép sử dụng.`}
             onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
           />
           {upload.isPending && (

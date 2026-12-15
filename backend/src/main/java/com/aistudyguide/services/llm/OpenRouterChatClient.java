@@ -37,6 +37,12 @@ public class OpenRouterChatClient {
          */
         public static final Options TUTOR_CHAT = new Options(null, true, false, true);
 
+        /**
+         * A roadmap is one long JSON reply: a model that reasons first spends the output tokens on it, and the JSON
+         * is cut off and rejected.
+         */
+        public static final Options ROADMAP = new Options(null, true, false, true);
+
         /** Admin document processing: long replies, no student quota (it is limited by pages per document). */
         public static Options longDocumentTask(Duration timeout) {
             return new Options(timeout, true, true, false);

@@ -2,7 +2,7 @@ import { FileText, FileType, Image, NotepadText } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import { useExtractDraft } from '../../features/classwork/api';
 import { errorMessage } from '../../lib/api/client';
-import { Alert, Spinner } from '../ui';
+import { Alert, Spinner, buttonVariants } from '../ui';
 
 const SOURCES = [
   { key: 'txt', label: 'Tệp .txt', accept: '.txt,text/plain', icon: NotepadText },
@@ -53,7 +53,7 @@ export function DraftImport({ onText }: { onText: (text: string) => void }) {
         {SOURCES.map(({ key, label, accept, icon: Icon }) => (
           <label
             key={key}
-            className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full bg-fill px-4 text-sm font-medium text-gray-800 transition hover:bg-black/[0.08] focus-within:ring-2 focus-within:ring-accent-700"
+            className={buttonVariants({ className: 'cursor-pointer focus-within:ring-2 focus-within:ring-accent-700' })}
           >
             <Icon aria-hidden className="h-4 w-4" />
             {label}

@@ -78,7 +78,7 @@ function LandingNav({ signedIn, home }: { signedIn: boolean; home: string }) {
           </li>
         </ul>
         <div className="flex items-center gap-2">
-          <ThemeToggle className="text-gray-900 hover:text-accent-800" />
+          <ThemeToggle className="rounded-full text-gray-900 hover:text-accent-800" />
           {signedIn ? (
             <ThemedButton to={home} size="sm">Vào lớp học</ThemedButton>
           ) : (

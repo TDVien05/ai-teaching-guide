@@ -23,7 +23,7 @@
 | Per-step chat messages | `conversations`, `messages` | Tutoring context, history | **Suggested: 180 days**, then automatic deletion | ⏳ retention job: Phase 3 |
 | AI usage metadata (task, model, tokens, latency, cost, outcome) | `llm_usage` | Quotas, cost, reliability | 13 months, no content; deleting a user sets `user_id` → NULL | ✅ recorded; ⏳ 13-month deletion job |
 | Safety events (event type only) | `safety_events` | Tracking violation rates | 13 months, no content | ⏳ Phase 3 |
-| Student reports | `feedback_reports` | Improving guardrails | With the account (cascade delete) | ✅ |
+| Student reports and teachers' feedback about the system | `feedback_reports` | Improving guardrails and the system | With the account (cascade delete). Admins see a teacher's feedback text without the sender's name | ✅ |
 | Application logs | container stdout | Operations | Per the log driver configuration; **never** contain assignments, file content, chat or passwords | ✅ |
 | Raw prompts / raw completions | **not stored** | | | ✅ policy |
 
@@ -37,7 +37,7 @@ Only when an administrator configures a key. Every request to OpenRouter include
 |---|---|---|
 | Main model (`OPENROUTER_MODEL`), vision | Images of the **pages that need reading** (scanned pages, or pages with figures), downscaled to ≤ 2000 px | While processing uploaded files |
 | Main model (Phase 2–3) | Confirmed prompt, grade, subject (always Literature), current step, shortened history, retrieved context passages | During roadmap generation / guidance |
-| Main model, tutor chat | The student's message, plus matching passages of the student's own content and knowledge graph entries. File passages are unconfirmed, so **text removed on the confirmation screen (including personal data) can be sent** | During step chat and free chat |
+| Main model, tutor chat | The student's message, plus matching passages of the student's own content. File passages are unconfirmed, so **text removed on the confirmation screen (including personal data) can be sent** | During step chat and free chat |
 | Embedding model (`EMBEDDING_MODEL`), tutor chat | The student's chat message | During step chat and free chat |
 | Embedding model (`EMBEDDING_MODEL`) | Chunk text (confirmed prompt, page content, figure descriptions); search queries | During ingest (background) and search |
 

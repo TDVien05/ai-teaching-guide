@@ -135,7 +135,7 @@ export function CreateAssignmentPage() {
                 multiple
                 accept={ACCEPTED_FILE_TYPES}
                 onChange={(e) => pickFiles(e.target.files)}
-                className="text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-accent-50 file:px-3 file:py-2 file:font-semibold file:text-accent-800"
+                className="text-sm file:mr-3 file:rounded-lg file:border file:border-gray-300 file:bg-surface file:px-3 file:py-2 file:font-medium file:text-gray-900"
                 aria-describedby="files-hint"
               />
               <p id="files-hint" className="text-xs text-gray-600">

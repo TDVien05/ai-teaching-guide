@@ -1,7 +1,9 @@
+import { Search } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
+import { Drawer } from '../../components/common/Drawer';
 import { QueryError } from '../../components/common/QueryError';
-import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader, TextField } from '../../components/ui';
+import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader, TextField, buttonVariants } from '../../components/ui';
 import {
   useChangeClassPassword,
   useClassMembers,
@@ -12,7 +14,7 @@ import {
 } from '../../features/classes/api';
 import { errorMessage } from '../../lib/api/client';
 import type { TeacherClass } from '../../lib/api/types';
-import { formatDate } from '../../lib/format';
+import { fold, formatDate } from '../../lib/format';
 
 const MIN_PASSWORD_CHARS = 6;
 
@@ -63,10 +65,10 @@ function Members({ classId }: { classId: string }) {
   const remove = useRemoveMember(classId);
   if (members.isPending) return <LoadingBlock />;
   if (members.isError) return <QueryError error={members.error} onRetry={() => members.refetch()} />;
-  if (members.data.length === 0) return <p className="mt-3 text-sm text-gray-500">Chưa có học sinh nào trong lớp.</p>;
+  if (members.data.length === 0) return <p className="text-sm text-gray-500">Chưa có học sinh nào trong lớp.</p>;
   return (
     <>
-      <ul className="mt-3 divide-y divide-hairline">
+      <ul className="divide-y divide-hairline">
         {members.data.map((member) => (
           <li key={member.id} className="flex items-center gap-3 py-2 text-sm">
             <span className="min-w-0 flex-1 truncate text-gray-900">{member.displayName}</span>
@@ -100,7 +102,7 @@ function ChangePasswordForm({ classId }: { classId: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3 border-t border-hairline pt-4" noValidate>
+    <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
       <TextField
         label="Mật khẩu mới"
         type="password"
@@ -122,8 +124,7 @@ function ChangePasswordForm({ classId }: { classId: string }) {
 }
 
 function ClassCard({ classroom }: { classroom: TeacherClass }) {
-  const [open, setOpen] = useState(false);
-  const [changingPassword, setChangingPassword] = useState(false);
+  const [panel, setPanel] = useState<'members' | 'password' | null>(null);
   const remove = useDeleteClass();
 
   function onDelete() {
@@ -146,13 +147,13 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/teacher/assignments?class=${classroom.id}`} className="flex min-h-10 items-center rounded-full bg-accent-700 px-4 text-sm font-medium text-white transition hover:bg-accent-600">
+            <Link to={`/teacher/assignments?class=${classroom.id}`} className={buttonVariants()}>
               Bài tập
             </Link>
-            <Button variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-              {open ? 'Ẩn danh sách' : 'Xem danh sách'}
+            <Button variant="secondary" aria-haspopup="dialog" onClick={() => setPanel('members')}>
+              Xem danh sách
             </Button>
-            <Button variant="secondary" aria-expanded={changingPassword} onClick={() => setChangingPassword((value) => !value)}>
+            <Button variant="secondary" aria-haspopup="dialog" onClick={() => setPanel('password')}>
               Đổi mật khẩu
             </Button>
             <Button variant="ghost" className="ml-auto text-rose-700" loading={remove.isPending} onClick={onDelete}>
@@ -161,26 +162,32 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
           </div>
         </div>
         {remove.isError && <Alert tone="error">{errorMessage(remove.error)}</Alert>}
-        {changingPassword && <ChangePasswordForm classId={classroom.id} />}
-        {open && <Members classId={classroom.id} />}
       </Card>
+      {panel && (
+        <Drawer title={`${panel === 'members' ? 'Danh sách học sinh' : 'Đổi mật khẩu'} · ${classroom.name}`} onClose={() => setPanel(null)}>
+          {panel === 'members' ? <Members classId={classroom.id} /> : <ChangePasswordForm classId={classroom.id} />}
+        </Drawer>
+      )}
     </li>
   );
 }
 
 export function TeacherClassesPage() {
   const classes = useTeacherClasses();
+  const [search, setSearch] = useState('');
+  const query = fold(search.trim());
+  const visible = (classes.data ?? []).filter((c) => fold(`${c.name} ${c.joinCode}`).includes(query));
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="Lớp học" description="Tạo lớp rồi gửi mã lớp và mật khẩu cho học sinh." />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <aside className="lg:col-start-2 lg:row-start-1 lg:sticky lg:top-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_30rem] lg:items-start">
+        <aside className="lg:sticky lg:top-6">
           <Card>
             <h2 className="mb-4 text-lg font-semibold">Tạo lớp mới</h2>
             <CreateClassForm classIds={classes.data?.map((classroom) => classroom.id) ?? []} />
           </Card>
         </aside>
-        <section aria-labelledby="class-list-title" className="flex flex-col gap-3 lg:col-start-1 lg:row-start-1">
+        <section aria-labelledby="class-list-title" className="flex min-w-0 flex-col gap-3">
           <h2 id="class-list-title" className="text-sm font-semibold uppercase tracking-wide text-gray-500">
             Lớp của tôi{classes.data ? ` (${classes.data.length})` : ''}
           </h2>
@@ -188,11 +195,15 @@ export function TeacherClassesPage() {
           {classes.isError && <QueryError error={classes.error} onRetry={() => classes.refetch()} />}
           {classes.data?.length === 0 && <EmptyState title="Chưa có lớp nào" />}
           {classes.data && classes.data.length > 0 && (
-            <ul className="flex flex-col gap-3">
-              {classes.data.map((classroom) => (
-                <ClassCard key={classroom.id} classroom={classroom} />
-              ))}
-            </ul>
+            <>
+              <TextField label="Tìm lớp" type="search" start={<Search aria-hidden />} placeholder="Tên lớp hoặc mã lớp" value={search} onChange={(e) => setSearch(e.target.value)} />
+              {visible.length === 0 && <p role="status" className="text-sm text-gray-500">Không tìm thấy lớp phù hợp.</p>}
+              <ul className="flex flex-col gap-3">
+                {visible.map((classroom) => (
+                  <ClassCard key={classroom.id} classroom={classroom} />
+                ))}
+              </ul>
+            </>
           )}
         </section>
       </div>

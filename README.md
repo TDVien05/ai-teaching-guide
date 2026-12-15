@@ -113,12 +113,8 @@ From a class's **Bài tập** page the teacher hands out work (typed, or read fr
 
 Set `ADMIN_SEED_USERNAME` and `ADMIN_SEED_PASSWORD` (6 to 72 characters) in `.env`, then run `docker compose up -d`. The account is created at startup if it does not exist. Signing in with it opens `/admin`, where admins upload, list and delete PDF documents. Students cannot see or open this workspace.
 
-- Each upload is processed in the background as listed tasks (receive, check type, safety scan, read PDF, store). The workspace shows `done/total` and the state of every task. The backend logs each task with the document id and duration: `docker compose logs -f backend | grep "Library upload"`.
-- After a file is stored (same safety checks as student uploads), it is built into the **knowledge graph** in a second queue: the AI reads every page (`OPENROUTER_MODEL`, vision), extracts lessons, texts and exercises, and the checked result is written to Neo4j. That is 8 tasks in total, with page progress. Students cannot open or download documents; tutor chat uses graph entries as model input (see **Tutor chat context** below). Documents have no retention period.
-- **Every page is a paid AI call** and its image is sent to the provider (`data_collection` follows `LLM_PROVIDER_DATA_COLLECTION`). In one six-page test this took about 6 s and $0.0004 per page, including extraction. Only upload material you may process this way.
-- Page transcriptions are saved, so **Thử lại** after a failure only reads the missing pages, and jobs interrupted by a restart resume by themselves. Documents uploaded before this feature are not ingested until you press **Đưa vào đồ thị tri thức**.
-- The graph needs lesson headings like “Bài 1” with exercises (the layout of a Literature workbook). Answer guides (`Hướng dẫn làm bài tập`) are excluded. Extraction only keeps items verified against the page text, but **transcriptions can contain mistakes** (one test misread a diacritic in a text title), so check results.
-- Browse the graph at <http://localhost:7474> (user `neo4j`, password `NEO4J_PASSWORD`). Example: `MATCH (a)-[r]->(b) RETURN a, r, b LIMIT 300`. Logs: `docker compose logs -f backend | grep "Knowledge graph"`.
+- Each upload is processed in the background as listed tasks (receive, check type, safety scan, read PDF, store; same safety checks as student uploads). The workspace shows `done/total` and the state of every task. The backend logs each task with the document id and duration: `docker compose logs -f backend | grep "Library upload"`.
+- Stored documents are only kept: nothing reads them, students cannot open or download them, and they have no retention period.
 - An existing account is never changed: editing the password in `.env` does not reset it, and a student account with the same username is not promoted.
 - A lecturer workspace is planned but not implemented.
 
@@ -126,10 +122,8 @@ Set `ADMIN_SEED_USERNAME` and `ADMIN_SEED_PASSWORD` (6 to 72 characters) in `.en
 
 Before step chat and free chat call the model, the backend looks up material about the message and sends it as a `<tham_khao>` data block:
 
-- the student's own passages (`content_chunks`): the files of that assignment in step chat, all of the student's assignments in free chat. File passages are the text read **before** the student confirmed the prompt;
-- matching knowledge graph entries from any grade. Matching uses text titles, the wording of exercise questions and references such as “bài 1 câu 2”.
-
-If several items fit equally well, the tutor is told to ask which one the student means. Without Neo4j or embeddings, chat still works. The matching thresholds are heuristics that have not been tuned on real data, and whether a real model follows the rules has not been measured. Logs show only counts: `docker compose logs -f backend | grep -E "Chat passages|Knowledge graph lookup"`.
+- the student's own passages (`content_chunks`): the files of that assignment in step chat, all of the student's assignments in free chat. File passages are the text read **before** the student confirmed the prompt.
+If several assignments fit equally well, the tutor is told to ask which one the student means. Without embeddings, chat still works (keyword search). The matching thresholds are heuristics that have not been tuned on real data, and whether a real model follows the rules has not been measured. Logs show only counts: `docker compose logs -f backend | grep "Chat passages"`.
 
 ## Environment variables
 
@@ -154,10 +148,6 @@ All have defaults in [`.env.example`](.env.example) and [`compose.yaml`](compose
 | `UPLOAD_RETENTION_DAYS` | `7` | Days to keep original files. |
 | `LIBRARY_MAX_FILE_MB` | `50` | Maximum size of an admin document (at most 50). |
 | `LIBRARY_MAX_PDF_PAGES` | `300` | Maximum pages of an admin document. |
-| `NEO4J_PASSWORD` | `local-dev-only-change-me` | Neo4j password (at least 8 characters), applied when the volume is first created. |
-| `NEO4J_URI` | `bolt://neo4j:7687` | Set to empty to turn the knowledge graph off. |
-| `KNOWLEDGE_MAX_PAGES` | `150` | Maximum pages of one document sent to the AI. |
-| `NEO4J_HTTP_PORT` / `NEO4J_BOLT_PORT` | `7474` / `7687` | Local-only Neo4j ports. |
 | `ADMIN_SEED_USERNAME` / `ADMIN_SEED_PASSWORD` | *(empty)* | Admin account to create at startup. Empty creates none. |
 | `TEACHER_SEED_USERNAME` / `TEACHER_SEED_PASSWORD` | *(empty)* | Teacher account to create at startup. Empty creates none. |
 | `DATABASE_PASSWORD` | `local-dev-only-change-me` | PostgreSQL password (shared by `db` and `backend`). |
@@ -255,8 +245,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` 
 | `/me` view/update/delete account (cascade deletes files, chunks, vectors) | ✅ |
 | Typed assignments: create (idempotency), list, detail, confirm prompt, delete | ✅ |
 | **Admin workspace**: seeded admin account, role-based access, PDF document upload/list/delete (storage only) | ✅ |
-| **Knowledge graph** of admin documents (Neo4j): page reading, verified extraction, resume/retry | ✅ tested with a fake provider and a real Neo4j; one 6-page real-model run |
-| **Tutor chat context**: the student's own passages and knowledge graph entries sent with chat messages | ✅ tested with a fake provider and a real Neo4j, **not** with a real model |
+| **Tutor chat context**: the student's own passages sent with chat messages | ✅ tested with a fake provider, **not** with a real model |
 | **Teacher classes**: seeded teacher account, create class, join with code and password, member list, leave, remove member, change password, delete class | ✅ |
 | **Classwork**: hand out, submit before the deadline, read submissions | ✅ AI image reading checked once with a real model, on a printed sample without diacritics |
 | Marking matrix and AI auto grading | ⏳ interface only |
@@ -268,6 +257,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` 
 | Delete originals after 7 days, clean up orphan files, reprocess unfinished work after restart | ✅ |
 | Ownership on every endpoint (404, other users' resources are never revealed) | ✅ tested |
 | Self-marked step progress, statistics, feedback reports | ✅ |
+| **Teacher submission status table** (who has and has not submitted, with the text on request) and **system feedback**: teachers send it, admins read it | ✅ tested with fake data, not with a real class |
 | Vietnamese UI for all MVP screens + upload + search | ✅ |
 | **Roadmap generation** (`roadmap.txt` prompt + `retrieveContext`, schema + leakage validation) | ⏳ Phase 2: currently returns 503 |
 | **Per-step chat**, hints 1→3, safety redirect | ⏳ Phase 3: currently returns 503 |

@@ -115,7 +115,7 @@ From `llm_usage`, `safety_events`, `feedback_reports` (without reading conversat
 
 ## 6. Evaluation results
 
-Knowledge graph prompts `kg-transcribe-page` and `kg-extract-lesson`, version `2026-11-30.1`. One informal run through the app on 2026-11-30 with `qwen/qwen3.5-flash-02-23` on six workbook pages (one lesson plus the first answer-guide page): 16 exercises and 1 reading text stored, 1 item dropped as unverifiable, no answer-guide strings in the graph, 7 calls, 14,200 input and 4,971 output tokens, reported cost $0.0022, 57 s. An earlier transcription of the same pages by the standalone tool misread one diacritic in the reading text's title. This is not a release evaluation: no error rate was measured and only one lesson was checked.
+The knowledge graph prompts (`kg-transcribe-page`, `kg-extract-lesson`, version `2026-11-30.1`) and their informal run were removed with the knowledge graph on 2026-12-15.
 
 Tutor chat with reasoning off (2026-12-01): one informal free chat run with `qwen/qwen3.5-flash-02-23`, four grade 7 Literature questions asked once before and once after. With reasoning on, 1 of 4 got a reply; the failed ones hit the 2400 output token limit twice each. With reasoning off, 4 of 4 replied with `finishReason=stop`, 414 to 1104 output tokens, 3 to 8 s per call. Reading the four replies found problems: for a question asking which rhetorical device a ca dao uses, the tutor did not state it as the conclusion but a heading and the hints named it (an answer leak); the reply on reduplicated and compound words contained wrong examples and unreliable tests; one reply contained Chinese characters. Step chat was not run with a real model. This is not a release evaluation.
 

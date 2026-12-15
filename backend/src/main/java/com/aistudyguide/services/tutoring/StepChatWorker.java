@@ -101,7 +101,6 @@ public class StepChatWorker {
             thread.add(Map.of("role", "user", "content", prompt));
             studentMessages.add(prompt);
             List<String> questions = new ArrayList<>(Arrays.asList(step.getStudentAction(), step.getGuidingQuestion()));
-            reference.map(ReferenceBlock::bookPart).ifPresent(questions::add);
             String answer = GuardedReply.ask(thread, () -> cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(
                             LlmUsage.Task.GUIDE_STEP, userId, assignment.getId(), thread, 1600,
                             OpenRouterChatClient.Options.TUTOR_CHAT)).content()),

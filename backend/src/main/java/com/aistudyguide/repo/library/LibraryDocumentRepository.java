@@ -18,7 +18,4 @@ public interface LibraryDocumentRepository extends JpaRepository<LibraryDocument
 
     @Query("select d from LibraryDocument d where d.status = 'PROCESSING' and d.updatedAt < :before")
     List<LibraryDocument> findProcessingNotUpdatedSince(Instant before);
-
-    @Query("select d.id from LibraryDocument d where d.graphStatus in ('QUEUED', 'PROCESSING') order by d.createdAt")
-    List<UUID> findGraphRunningIds();
 }

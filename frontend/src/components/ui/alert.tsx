@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 
 const ICONS = { error: XCircle, info: Info, success: CheckCircle2, warning: AlertTriangle };
 
-const alertVariants = cva('flex gap-3 rounded-2xl px-4 py-3 text-sm', {
+const alertVariants = cva('flex gap-3 rounded-lg px-4 py-3 text-sm', {
   variants: {
     tone: {
       error: 'bg-[#ff3b30]/10 text-[#b3261e] dark:text-[#ff8a80]',

@@ -35,31 +35,12 @@ public final class FakeOpenRouter implements AutoCloseable {
     private final ObjectMapper json = new ObjectMapper();
     private final List<Recorded> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile boolean visionSupported = true;
-    /** Page transcriptions returned in call order, and the extraction reply, for knowledge graph tests. */
-    private final java.util.Deque<String> bookPages = new java.util.concurrent.ConcurrentLinkedDeque<>();
-    private volatile String extraction = "{}";
-    private volatile int failBookPageAfter = -1;
-    private volatile int failStatus = 402;
-
     private final java.util.Deque<String> tutorReplies = new java.util.concurrent.ConcurrentLinkedDeque<>();
 
     /** Plain-text replies for the next tutor chat calls, in order. */
     public void tutorReplies(String... replies) {
         tutorReplies.clear();
         tutorReplies.addAll(List.of(replies));
-    }
-
-    public void book(List<String> pages, String extractionReply) {
-        bookPages.clear();
-        bookPages.addAll(pages);
-        extraction = extractionReply;
-        failBookPageAfter = -1;
-    }
-
-    /** The page request after the next {@code successful} ones fails once with this HTTP status. */
-    public void failBookPageAfter(int successful, int status) {
-        failBookPageAfter = successful;
-        failStatus = status;
     }
 
     public FakeOpenRouter() throws IOException {
@@ -94,20 +75,6 @@ public final class FakeOpenRouter implements AutoCloseable {
         JsonNode body = json.readTree(ex.getRequestBody());
         record(ex, body);
         String system = body.path("messages").path(0).path("content").asText();
-        if (system.startsWith("CHÉP LẠI TRANG SÁCH BÀI TẬP")) {
-            if (failBookPageAfter == 0) {
-                failBookPageAfter = -1;
-                write(ex, failStatus, Map.of("error", Map.of("message", "test failure")));
-                return;
-            }
-            failBookPageAfter--;
-            reply(ex, bookPages.removeFirst());
-            return;
-        }
-        if (system.startsWith("LẬP ĐỒ THỊ TRI THỨC")) {
-            reply(ex, extraction);
-            return;
-        }
         boolean tutor = system.startsWith("Bạn là trợ giảng") || system.startsWith("You are a friendly tutor");
         if (tutor && !tutorReplies.isEmpty()) {
             reply(ex, tutorReplies.removeFirst());

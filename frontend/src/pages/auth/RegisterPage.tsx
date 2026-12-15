@@ -71,7 +71,7 @@ export function RegisterPage() {
         {fieldErrors.guardianAcknowledged && <p className="-mt-2 text-[13px] text-[#ff8a80]">{fieldErrors.guardianAcknowledged}</p>}
 
         {register.isError && <Alert tone="error">{errorMessage(register.error)}</Alert>}
-        <Button type="submit" variant="inverse" className="mt-1 min-h-12 w-full rounded-full font-semibold" loading={register.isPending} disabled={!form.guardianAcknowledged}>
+        <Button type="submit" variant="inverse" className="mt-1 min-h-12 w-full font-semibold" loading={register.isPending} disabled={!form.guardianAcknowledged}>
           Tạo tài khoản <ArrowRight aria-hidden className="h-4 w-4" />
         </Button>
       </form>

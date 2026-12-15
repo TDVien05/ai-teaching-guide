@@ -1,12 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { jsonResponse, mockFetch, renderRoute } from '../../test/utils';
 
 const admin = { id: 'a1', username: 'admin', displayName: 'Quản trị viên', role: 'ADMIN', grade: null, hasEmail: false, createdAt: '2026-10-01T00:00:00Z' };
 const student = { ...admin, id: 'u1', username: 'meocon', displayName: 'Mèo Con', role: 'STUDENT', grade: 7 };
-const STEPS = ['RECEIVE', 'CHECK_TYPE', 'SAFETY_SCAN', 'CHECK_PDF', 'STORE', 'TRANSCRIBE', 'EXTRACT', 'BUILD_GRAPH'];
-const ready = { mediaType: 'application/pdf', status: 'READY', steps: STEPS, stepsDone: 8, currentStep: null, pagesRead: 0, canBuildGraph: false, graph: null, errorCode: null, errorMessage: null, createdAt: '2026-11-30T00:00:00Z' };
+const STEPS = ['RECEIVE', 'CHECK_TYPE', 'SAFETY_SCAN', 'CHECK_PDF', 'STORE'];
+const ready = { mediaType: 'application/pdf', status: 'READY', steps: STEPS, stepsDone: 5, currentStep: null, errorCode: null, errorMessage: null, createdAt: '2026-11-30T00:00:00Z' };
 const unauthenticated = () => jsonResponse({ code: 'UNAUTHENTICATED', message: 'Em cần đăng nhập để tiếp tục.' }, 401);
 
 describe('admin workspace', () => {
@@ -90,15 +90,14 @@ describe('admin workspace', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tải lên' }));
 
     const panel = await screen.findByRole('dialog', { name: 'Tiến trình tải lên' });
-    expect(panel).toHaveTextContent('Đang xử lý, xong 1/8 tác vụ: Kiểm tra định dạng');
-    expect(within(panel).getAllByRole('listitem')).toHaveLength(8);
+    expect(panel).toHaveTextContent('Đang xử lý, xong 1/5 tác vụ: Kiểm tra định dạng');
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(5);
 
-    // Polling follows the AI reading the pages, then the finished graph.
-    server = [{ ...accepted, pageCount: 2, stepsDone: 5, currentStep: 'TRANSCRIBE', pagesRead: 1 }];
-    await waitFor(() => expect(panel).toHaveTextContent('xong 5/8 tác vụ: AI đọc từng trang (trang 1/2)'), { timeout: 3000 });
-    server = [{ ...ready, id: 'd1', title: 'Ca dao quê hương', grade: 6, sizeBytes: 5, pageCount: 2, graph: { lessons: 1, texts: 1, exercises: 9, dropped: 2 } }];
-    await waitFor(() => expect(panel).toHaveTextContent('Hoàn tất 8/8 tác vụ'), { timeout: 3000 });
-    expect(panel).toHaveTextContent('1 bài học, 1 văn bản, 9 bài tập');
+    // Polling follows the tasks until the file is stored.
+    server = [{ ...accepted, pageCount: 2, stepsDone: 4, currentStep: 'STORE' }];
+    await waitFor(() => expect(panel).toHaveTextContent('xong 4/5 tác vụ: Lưu tệp vào kho'), { timeout: 3000 });
+    server = [{ ...ready, id: 'd1', title: 'Ca dao quê hương', grade: 6, sizeBytes: 5, pageCount: 2 }];
+    await waitFor(() => expect(panel).toHaveTextContent('Hoàn tất 5/5 tác vụ'), { timeout: 3000 });
 
     const post = calls.find((call) => call.init.method === 'POST')!;
     const form = post.init.body as FormData;
@@ -110,23 +109,6 @@ describe('admin workspace', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('adds a stored document to the knowledge graph only after confirmation', async () => {
-    document.cookie = 'XSRF-TOKEN=t; path=/';
-    const { calls } = mockFetch({
-      'GET /api/v1/me': () => jsonResponse(admin),
-      'GET /api/v1/admin/documents': () => jsonResponse([{ ...ready, id: 's1', title: 'Tài liệu cũ', grade: 6, sizeBytes: 9, pageCount: 72, status: 'STORED', stepsDone: 5, canBuildGraph: true }]),
-      'POST /api/v1/admin/documents/s1/knowledge-graph': () => jsonResponse({}, 202),
-    });
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-    renderRoute('/admin/documents');
-    const button = await screen.findByRole('button', { name: 'Đưa vào đồ thị tri thức: Tài liệu cũ' });
-    await userEvent.click(button);
-    expect(calls.some((call) => call.init.method === 'POST')).toBe(false);
-    await userEvent.click(button);
-    await waitFor(() => expect(calls.some((call) => call.url.endsWith('/s1/knowledge-graph'))).toBe(true));
-    expect(confirm.mock.calls[0]![0]).toContain('72 trang');
-  });
-
   it('shows where a failed document stopped and blocks deleting one that is still processing', async () => {
     mockFetch({
       'GET /api/v1/me': () => jsonResponse(admin),
@@ -136,7 +118,7 @@ describe('admin workspace', () => {
       ]),
     });
     renderRoute('/admin/documents');
-    await userEvent.click(await screen.findByRole('button', { name: /Lỗi sau 2\/8 tác vụ.*Tệp lỗi/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Lỗi sau 2\/5 tác vụ.*Tệp lỗi/ }));
     expect(screen.getByText('Tệp có thành phần không an toàn.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Xóa Tệp đang chạy' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Xóa Tệp lỗi' })).toBeEnabled();

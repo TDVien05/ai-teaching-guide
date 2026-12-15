@@ -18,7 +18,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={label}
       title={label}
       onClick={() => setMode(NEXT[mode])}
-      className={cn('flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-gray-500 transition hover:bg-fill hover:text-gray-900', className)}
+      className={cn('flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition hover:bg-fill hover:text-gray-900', className)}
     >
       <Icon aria-hidden className="h-4 w-4" />
     </button>

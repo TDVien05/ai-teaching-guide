@@ -27,7 +27,7 @@ export function ClassworkListPage() {
       <ul className="flex flex-col gap-3">
         {work.data?.map((item) => (
           <li key={item.id}>
-            <Link to={`/classwork/${item.id}`} className="block rounded-3xl focus-visible:ring-2 focus-visible:ring-accent-700">
+            <Link to={`/classwork/${item.id}`} className="block rounded-xl focus-visible:ring-2 focus-visible:ring-accent-700">
               <Card>
                 <h2 className="text-lg font-semibold text-gray-900">{item.title}</h2>
                 <p className="mt-1 text-sm text-gray-600">{item.className} · {deadline(item.dueAt)}</p>

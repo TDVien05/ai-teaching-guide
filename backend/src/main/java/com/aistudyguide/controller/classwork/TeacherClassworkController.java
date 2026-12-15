@@ -3,6 +3,7 @@ package com.aistudyguide.controller.classwork;
 import com.aistudyguide.dto.request.CreateClassworkRequest;
 import com.aistudyguide.dto.response.ClassSubmissionResponse;
 import com.aistudyguide.dto.response.DraftTextResponse;
+import com.aistudyguide.dto.response.SubmissionStatusResponse;
 import com.aistudyguide.dto.response.TeacherClassworkResponse;
 import com.aistudyguide.security.AppUserPrincipal;
 import com.aistudyguide.services.attachment.DraftTextExtractor;
@@ -59,6 +60,13 @@ public class TeacherClassworkController {
     public List<ClassSubmissionResponse> submissions(@AuthenticationPrincipal AppUserPrincipal principal,
                                                      @PathVariable UUID classId, @PathVariable UUID id) {
         return classwork.submissions(principal.getId(), classId, id);
+    }
+
+    /** Every current member with their submission status: who has and has not submitted. */
+    @GetMapping("/classes/{classId}/assignments/{id}/status")
+    public List<SubmissionStatusResponse> status(@AuthenticationPrincipal AppUserPrincipal principal,
+                                                 @PathVariable UUID classId, @PathVariable UUID id) {
+        return classwork.status(principal.getId(), classId, id);
     }
 
     @DeleteMapping("/classes/{classId}/assignments/{id}")

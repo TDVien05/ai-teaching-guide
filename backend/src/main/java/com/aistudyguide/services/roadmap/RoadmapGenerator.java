@@ -39,6 +39,9 @@ public class RoadmapGenerator {
         this.mapper = mapper;
     }
 
+    /** A full roadmap in Vietnamese ran past 2400 tokens and was cut off mid-JSON. */
+    private static final int MAX_OUTPUT_TOKENS = 4000;
+
     public RoadmapDraft generate(UUID userId, Assignment assignment) {
         String input;
         try {
@@ -58,7 +61,7 @@ public class RoadmapGenerator {
         String completion;
         try {
             completion = client.chat(new OpenRouterChatClient.ChatCall(LlmUsage.Task.ROADMAP, userId,
-                    assignment.getId(), messages, 2400)).content();
+                    assignment.getId(), messages, MAX_OUTPUT_TOKENS, OpenRouterChatClient.Options.ROADMAP)).content();
         } catch (LlmException e) {
             throw mapLlmError(e);
         }
@@ -76,7 +79,7 @@ public class RoadmapGenerator {
                     Map.of("role", "user", "content", "Phản hồi trước không đúng schema hoặc chính sách. Hãy tạo lại đúng một JSON hợp lệ theo yêu cầu hệ thống, không thêm markdown."));
             try {
                 completion = client.chat(new OpenRouterChatClient.ChatCall(LlmUsage.Task.ROADMAP, userId,
-                        assignment.getId(), messages, 2400)).content();
+                        assignment.getId(), messages, MAX_OUTPUT_TOKENS, OpenRouterChatClient.Options.ROADMAP)).content();
             } catch (LlmException e) {
                 throw mapLlmError(e);
             }
