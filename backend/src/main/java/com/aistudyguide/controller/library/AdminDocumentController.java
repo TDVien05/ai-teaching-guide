@@ -41,13 +41,6 @@ public class AdminDocumentController {
         return service.upload(principal.getId(), title, grade, file);
     }
 
-    /** Starts or retries the knowledge graph of a stored document. */
-    @PostMapping("/{documentId}/knowledge-graph")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public LibraryDocumentResponse buildGraph(@PathVariable UUID documentId) {
-        return service.buildGraph(documentId);
-    }
-
     @GetMapping
     public List<LibraryDocumentResponse> list() {
         return service.list();

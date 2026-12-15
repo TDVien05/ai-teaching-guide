@@ -81,29 +81,3 @@ export function useMessageEnter(listRef: RefObject<HTMLElement | null>, conversa
     });
   }, { dependencies: [conversationKey, count] });
 }
-
-/**
- * Slides the mobile sidebar in and out. The CSS classes hold the real open/closed state (and are all there is
- * under reduced motion or on desktop); GSAP only adds a temporary xPercent offset on top, then clears it.
- */
-export function useSidebarMotion(
-  sidebarRef: RefObject<HTMLElement | null>,
-  overlayRef: RefObject<HTMLElement | null>,
-  open: boolean,
-) {
-  const first = useRef(true);
-  useGSAP(() => {
-    if (first.current) { first.current = false; return; }
-    const sidebar = sidebarRef.current;
-    if (!sidebar || prefersReducedMotion() || !window.matchMedia('(max-width: 767.98px)').matches) return;
-    gsap.killTweensOf(sidebar);
-    if (open) {
-      // The class already moved it to x = 0: start one panel-width to the left.
-      gsap.fromTo(sidebar, { xPercent: -100 }, { xPercent: 0, duration: 0.55, ease: 'expo.out', clearProps: 'transform' });
-      if (overlayRef.current) animateIn(overlayRef.current, 'fade');
-    } else {
-      // The class already moved it to -100% and hid it: keep it visible and slide it there from where it was.
-      gsap.fromTo(sidebar, { xPercent: 100, visibility: 'visible' }, { xPercent: 0, duration: 0.4, ease: 'power3.in', clearProps: 'transform,visibility' });
-    }
-  }, { dependencies: [open] });
-}

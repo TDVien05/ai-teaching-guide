@@ -1,8 +1,8 @@
-import { ClipboardList, Users } from 'lucide-react';
+import { ClipboardList, MessageSquare, Users } from 'lucide-react';
 import { WorkspaceLayout, type NavGroup } from '../components/common/WorkspaceLayout';
 import { useTeacherClasses } from '../features/classes/api';
 
-/** Teacher workspace: the two sections, with the class count, and the work area as its own card. */
+/** Teacher workspace: the two sections, with the class count. */
 export function TeacherLayout() {
   const classes = useTeacherClasses();
 
@@ -14,7 +14,11 @@ export function TeacherLayout() {
         { key: 'assignments', to: '/teacher/assignments', label: 'Bài tập', icon: ClipboardList, end: true },
       ],
     },
+    {
+      title: 'Hỗ trợ',
+      entries: [{ key: 'feedback', to: '/teacher/feedback', label: 'Góp ý hệ thống', icon: MessageSquare }],
+    },
   ];
 
-  return <WorkspaceLayout variant="card" title="Không gian giảng viên" navLabel="Điều hướng giảng viên" groups={groups} />;
+  return <WorkspaceLayout title="Không gian giảng viên" navLabel="Điều hướng giảng viên" groups={groups} />;
 }

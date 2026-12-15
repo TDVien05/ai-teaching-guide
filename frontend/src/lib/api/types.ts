@@ -48,10 +48,14 @@ export interface TeacherClasswork {
   submissionCount: number;
 }
 
-export interface ClassSubmission {
+/** A current member and their submission to one assignment; both are null until they submit. */
+export interface ClassSubmissionStatus {
+  /** Identifies the membership, not the student's account. */
+  memberId: string;
   displayName: string;
-  content: string;
-  submittedAt: string;
+  joinedAt: string;
+  submittedAt: string | null;
+  content: string | null;
 }
 
 export interface ClassworkItem {
@@ -79,8 +83,7 @@ export interface DraftText {
 }
 
 export type UploadStep =
-  | 'RECEIVE' | 'CHECK_TYPE' | 'SAFETY_SCAN' | 'CHECK_PDF' | 'STORE'
-  | 'TRANSCRIBE' | 'EXTRACT' | 'BUILD_GRAPH';
+  'RECEIVE' | 'CHECK_TYPE' | 'SAFETY_SCAN' | 'CHECK_PDF' | 'STORE';
 
 export interface LibraryDocument {
   id: string;
@@ -90,18 +93,12 @@ export interface LibraryDocument {
   mediaType: string | null;
   sizeBytes: number;
   pageCount: number | null;
-  /** STORED: the file is saved but not in the knowledge graph. READY: it is in the graph. */
-  status: 'PROCESSING' | 'STORED' | 'READY' | 'FAILED';
+  status: 'PROCESSING' | 'READY' | 'FAILED';
   /** Every processing task in order; its length is the total. */
   steps: UploadStep[];
   stepsDone: number;
   /** The running or failed task; null when ready. */
   currentStep: UploadStep | null;
-  /** Pages the AI has read for the graph. */
-  pagesRead: number;
-  /** The knowledge graph can be started or retried. */
-  canBuildGraph: boolean;
-  graph: { lessons: number; texts: number; exercises: number; dropped: number } | null;
   errorCode: string | null;
   errorMessage: string | null;
   createdAt: string;
@@ -262,3 +259,11 @@ export interface SystemStatus {
 }
 
 export type FeedbackCategory = 'ANSWER_LEAK' | 'WRONG_CONTENT' | 'SAFETY' | 'BUG' | 'OTHER';
+
+/** A teacher's feedback about the system, as an admin sees it: the sender is only a role. */
+export interface StaffFeedback {
+  category: 'BUG' | 'OTHER';
+  comment: string;
+  senderRole: 'TEACHER';
+  createdAt: string;
+}

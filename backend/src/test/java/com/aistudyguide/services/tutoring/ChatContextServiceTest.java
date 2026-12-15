@@ -10,13 +10,9 @@ import static org.mockito.Mockito.when;
 
 import com.aistudyguide.repo.assignment.AssignmentMetaRepository;
 import com.aistudyguide.repo.assignment.AssignmentMetaRepository.AssignmentMeta;
-import com.aistudyguide.repo.auth.UserRepository;
-import com.aistudyguide.repo.knowledge.KnowledgeEntry;
 import com.aistudyguide.repo.retrieval.ContentChunkStore.ChunkHit;
 import com.aistudyguide.repo.retrieval.ContentChunkStore.ContentType;
 import com.aistudyguide.repo.retrieval.ContentChunkStore.Source;
-import com.aistudyguide.services.knowledge.KnowledgeLookup;
-import com.aistudyguide.services.knowledge.KnowledgeMatch;
 import com.aistudyguide.services.retrieval.SearchService;
 import com.aistudyguide.services.retrieval.SearchService.ScoredChunk;
 import java.time.Instant;
@@ -26,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class ChatContextServiceTest {
@@ -35,16 +30,8 @@ class ChatContextServiceTest {
 
     private final SearchService search = mock(SearchService.class);
     private final AssignmentMetaRepository meta = mock(AssignmentMetaRepository.class);
-    private final KnowledgeLookup knowledge = mock(KnowledgeLookup.class);
-    private final UserRepository users = mock(UserRepository.class);
-    private final ChatContextService service = new ChatContextService(search, meta, knowledge, users);
+    private final ChatContextService service = new ChatContextService(search, meta);
     private final UUID user = UUID.randomUUID();
-
-    @BeforeEach
-    void noBookEntries() {
-        when(knowledge.find(any(), anyList(), any())).thenReturn(KnowledgeMatch.NONE);
-        when(users.findById(user)).thenReturn(Optional.empty());
-    }
 
     @Test
     void fillerWordsAreNotSearchedFor() {
@@ -96,28 +83,19 @@ class ChatContextServiceTest {
         results(chunk(assignment, hostile), chunk(assignment, hostile), chunk(assignment, hostile),
                 chunk(assignment, hostile));
         titles(Map.of(assignment, "Ca dao"));
-        List<KnowledgeEntry> many = java.util.Collections.nCopies(5, new KnowledgeEntry(7, 1, "Tình cảm gia đình",
-                "Đọc", 2, "câu hỏi ".repeat(30), List.of(), List.of(), List.of()));
-        when(knowledge.find(any(), anyList(), any()))
-                .thenReturn(new KnowledgeMatch(KnowledgeMatch.Status.AMBIGUOUS, many));
 
         String block = service.forGeneral(user, QUESTION, List.of()).orElseThrow();
 
-        assertThat(block.length()).isLessThanOrEqualTo(ReferenceBlock.MAX_CHARS);
-        assertThat(block).endsWith("</tham_khao>").containsOnlyOnce("</tham_khao>")
-                .contains("<sach trang_thai=\"mo_ho\">");
+        assertThat(block.length()).isLessThanOrEqualTo(ReferenceBlock.MAX_PASSAGE_CHARS + 500);
+        assertThat(block).endsWith("</tham_khao>").containsOnlyOnce("</tham_khao>");
     }
 
     @Test
-    void oneFailingSourceDoesNotHideTheOther() {
+    void aFailingSearchLeavesChatWithoutContext() {
         when(search.chatCandidates(any(), isNull(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("database"));
-        when(knowledge.find(any(), anyList(), any())).thenReturn(new KnowledgeMatch(KnowledgeMatch.Status.MATCH,
-                List.of(new KnowledgeEntry(7, 1, "Tình cảm gia đình", null, null, null, List.of(), List.of(),
-                        List.of()))));
 
-        assertThat(service.forGeneral(user, QUESTION, List.of())).get().asString()
-                .contains("<sach trang_thai=\"khop\">").doesNotContain("tai_lieu_cua_em");
+        assertThat(service.forGeneral(user, QUESTION, List.of())).isEmpty();
     }
 
     private void results(ScoredChunk... chunks) {

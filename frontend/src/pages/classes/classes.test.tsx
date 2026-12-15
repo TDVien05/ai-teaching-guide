@@ -23,6 +23,21 @@ describe('classes', () => {
     expect(await screen.findByText('Mèo Con')).toBeInTheDocument();
   });
 
+  it('searches classes by name without diacritics', async () => {
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+    });
+    renderRoute('/teacher/classes');
+
+    const search = await screen.findByLabelText('Tìm lớp');
+    await userEvent.type(search, 'ngu van');
+    expect(screen.getByRole('heading', { name: 'Ngữ văn 7A' })).toBeInTheDocument();
+    await userEvent.type(search, ' 9');
+    expect(screen.queryByRole('heading', { name: 'Ngữ văn 7A' })).not.toBeInTheDocument();
+    expect(screen.getByText('Không tìm thấy lớp phù hợp.')).toBeInTheDocument();
+  });
+
   it('keeps students out of the teacher workspace', async () => {
     const { calls } = mockFetch({ 'GET /api/v1/me': () => jsonResponse(student) });
     const { router } = renderRoute('/teacher/classes');
@@ -58,6 +73,8 @@ describe('classes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Xem danh sách' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Xóa Mèo Con khỏi lớp' }));
     expect(await screen.findByText('Chưa có học sinh nào trong lớp.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Đóng' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Xóa lớp' }));
     expect(await screen.findByText('Chưa có lớp nào')).toBeInTheDocument();

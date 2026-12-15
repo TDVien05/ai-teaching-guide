@@ -111,7 +111,7 @@ export function StepPage() {
             <dt className="font-semibold text-gray-800">Việc em cần làm</dt>
             <dd className="text-gray-700">{step.studentAction}</dd>
           </div>
-          <div className="rounded-2xl bg-accent-700/[0.07] p-4">
+          <div className="rounded-lg bg-accent-700/[0.07] p-4">
             <dt className="font-semibold text-accent-900">Câu hỏi gợi mở</dt>
             <dd className="text-accent-900">{step.guidingQuestion}</dd>
           </div>

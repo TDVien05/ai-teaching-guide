@@ -12,7 +12,10 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 
-/** Student reports, especially "the AI gave away the answer": input for improving guardrails (PROJECT.md §9). */
+/**
+ * Reports, especially students' "the AI gave away the answer": input for improving guardrails (PROJECT.md §9). A
+ * teacher's feedback about the system is stored here too ({@code BUG} or {@code OTHER}, no assignment or step).
+ */
 @Entity
 @Table(name = "feedback_reports")
 public class FeedbackReport {

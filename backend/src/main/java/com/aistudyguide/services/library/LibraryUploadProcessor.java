@@ -6,7 +6,6 @@ import com.aistudyguide.entity.library.UploadStep;
 import com.aistudyguide.repo.library.LibraryDocumentRepository;
 import com.aistudyguide.services.attachment.FileIntake;
 import com.aistudyguide.services.attachment.FileTypeSniffer;
-import com.aistudyguide.services.knowledge.KnowledgeIngestService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -50,18 +49,15 @@ public class LibraryUploadProcessor {
     private final FileIntake intake;
     private final LibraryProperties properties;
     private final TransactionTemplate tx;
-    private final KnowledgeIngestService knowledge;
     private final Executor executor;
     private final Instant startedAt = Instant.now();
 
     public LibraryUploadProcessor(LibraryDocumentRepository documents, FileIntake intake, LibraryProperties properties,
-                                  TransactionTemplate tx, KnowledgeIngestService knowledge,
-                                  @Qualifier("libraryExecutor") Executor executor) {
+                                  TransactionTemplate tx, @Qualifier("libraryExecutor") Executor executor) {
         this.documents = documents;
         this.intake = intake;
         this.properties = properties;
         this.tx = tx;
-        this.knowledge = knowledge;
         this.executor = executor;
     }
 
@@ -104,8 +100,6 @@ public class LibraryUploadProcessor {
             if (ready != null) {
                 log.info("Library upload {}: stored, {} pages, {} bytes, processed in {} ms", documentId,
                         ready.getPageCount(), ready.getSizeBytes(), millisSince(started));
-                // Every stored upload goes on to the knowledge graph, in a separate queue.
-                knowledge.queue(documentId);
             }
         } catch (ApiException e) {
             fail(documentId, e.getCode(), adminMessage(e));

@@ -20,7 +20,7 @@ export function GradingPlaceholder({ title }: { title: string }) {
         <input
           type="file"
           accept=".pdf,.docx,.xlsx,.xls,image/*"
-          className="text-sm text-gray-600 file:mr-3 file:rounded-full file:border-0 file:bg-fill file:px-4 file:py-2 file:text-sm file:font-medium"
+          className="text-sm text-gray-600 file:mr-3 file:rounded-lg file:border file:border-gray-300 file:bg-surface file:text-gray-900 file:px-4 file:py-2 file:text-sm file:font-medium"
           onChange={(e) => setMatrixName(e.target.files?.[0]?.name ?? '')}
         />
       </label>

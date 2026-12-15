@@ -127,6 +127,40 @@ class ClassworkIT extends IntegrationTestBase {
     }
 
     @Test
+    void theTeacherSeesWhoHasAndHasNotSubmittedAndOnlyForCurrentMembers() throws Exception {
+        Room room = room();
+        String id = create(room, "Có hạn nộp", Instant.now().plus(1, ChronoUnit.DAYS)).get("id").asText();
+        MockHttpSession done = member(room);
+        MockHttpSession waiting = member(room);
+        submit(done, id, "Bài của em.").andExpect(status().isOk());
+
+        JsonNode rows = body(mvc.perform(get(url(room) + "/" + id + "/status").session(room.teacher()))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(rows).hasSize(2);
+        int submitted = 0;
+        for (JsonNode row : rows) {
+            // Only what the teacher may already see: membership id, display name, join date, submission.
+            assertThat(row.size()).isEqualTo(5);
+            if (!row.get("submittedAt").isNull()) {
+                submitted++;
+                assertThat(row.get("content").asText()).isEqualTo("Bài của em.");
+            } else {
+                assertThat(row.get("content").isNull()).isTrue();
+            }
+        }
+        assertThat(submitted).isEqualTo(1);
+
+        mvc.perform(get(url(room) + "/" + id + "/status").session(teacherSession())).andExpect(status().isNotFound());
+        mvc.perform(get(url(room) + "/" + id + "/status").session(done)).andExpect(status().isForbidden());
+
+        // A member who leaves is no longer listed.
+        mvc.perform(delete("/api/v1/classes/" + room.classId() + "/membership").with(csrf()).session(waiting))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(url(room) + "/" + id + "/status").session(room.teacher()))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void teacherReadsTextFromWordAndPdfAndImagesAreNeverInvented() throws Exception {
         MockHttpSession teacher = teacherSession();
         extract(teacher, "de.docx", docx("<w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr>"

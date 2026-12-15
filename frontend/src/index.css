@@ -6,8 +6,7 @@
  * `gray-*` is Apple's neutral scale (#f5f5f7 page, #1d1d1f text, #6e6e73 secondary text).
  */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Be Vietnam Pro",
-    "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
 
   --color-accent-50: #f0f7ff;
   --color-accent-100: #e1efff;
@@ -138,8 +137,7 @@ h1, h2, h3 {
 }
 
 .surface {
-  @apply rounded-3xl border border-hairline bg-surface;
-  box-shadow: var(--shadow-apple);
+  @apply rounded-xl border border-hairline bg-surface;
 }
 
 /* Frosted "vibrancy" surface, as in Apple's navigation bars. */
@@ -159,15 +157,6 @@ h1, h2, h3 {
 :focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-accent-700) 45%, transparent);
   outline-offset: 2px;
-}
-
-.chat-composer:focus-within {
-  border-color: var(--color-accent-300);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent-700) 18%, transparent), var(--shadow-apple);
-}
-
-.chat-composer textarea:focus-visible {
-  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

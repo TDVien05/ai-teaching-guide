@@ -9,18 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.aistudyguide.IntegrationTestBase;
 import com.aistudyguide.entity.roadmap.Roadmap;
 import com.aistudyguide.entity.roadmap.RoadmapStep;
-import com.aistudyguide.repo.knowledge.GraphDocument;
-import com.aistudyguide.repo.knowledge.KnowledgeGraphStore;
 import com.aistudyguide.repo.roadmap.RoadmapRepository;
 import com.aistudyguide.repo.roadmap.RoadmapStepRepository;
 import com.aistudyguide.services.llm.FakeOpenRouter;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,33 +28,23 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.DockerImageName;
 
 /**
- * What both tutor chats send to the model: passages of the student's own files and entries of a real Neo4j graph. The
- * provider is a fake over real HTTP; all sample content is self-written or ca dao.
+ * What both tutor chats send to the model: passages of the student's own files. The provider is a fake over real HTTP; all sample content is self-written or ca dao.
  */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ExtendWith(OutputCaptureExtension.class)
-class ChatKnowledgeIT extends IntegrationTestBase {
+class ChatContextIT extends IntegrationTestBase {
 
     private static final String BLOCK = "<tham_khao>";
 
     static final FakeOpenRouter FAKE;
-    static final GenericContainer<?> NEO4J = new GenericContainer<>(DockerImageName.parse("neo4j:2026.10.2-community"))
-            .withEnv("NEO4J_AUTH", "neo4j/test-password-123")
-            .withExposedPorts(7687)
-            .waitingFor(Wait.forLogMessage(".*Started\\..*\\n", 1).withStartupTimeout(Duration.ofMinutes(3)));
-
     static {
         try {
             FAKE = new FakeOpenRouter();
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
-        NEO4J.start();
     }
 
     @DynamicPropertySource
@@ -66,47 +52,16 @@ class ChatKnowledgeIT extends IntegrationTestBase {
         registry.add("app.llm.base-url", FAKE::baseUrl);
         registry.add("app.llm.api-key", () -> FakeOpenRouter.API_KEY);
         registry.add("app.llm.model", () -> FakeOpenRouter.VISION_MODEL);
-        registry.add("app.knowledge.neo4j-uri",
-                () -> "bolt://" + NEO4J.getHost() + ":" + NEO4J.getMappedPort(7687));
-        registry.add("app.knowledge.neo4j-password", () -> "test-password-123");
     }
 
     @AfterAll
     static void stop() {
         FAKE.close();
-        NEO4J.stop();
     }
 
-    @Autowired private KnowledgeGraphStore graph;
     @Autowired private RoadmapRepository roadmaps;
     @Autowired private RoadmapStepRepository steps;
     @Autowired private JdbcClient jdbc;
-
-    @BeforeEach
-    void seedGraph() {
-        graph.replace(new GraphDocument(UUID.fromString("00000000-0000-0000-0000-000000000001"),
-                "Tên tệp do quản trị đặt", 6, List.of(new GraphDocument.LessonNode(1, "Khu vườn nhỏ",
-                List.of(new GraphDocument.TextNode("t1", "Cây khế sau nhà", "Mai Lan", "Truyện ngắn",
-                        new GraphDocument.Quote(1, "Sau nhà em có một cây khế."))),
-                List.of(new GraphDocument.ExerciseNode("DOC", 2,
-                        new GraphDocument.Quote(2, "Tìm hai từ láy trong đoạn văn thứ nhất."),
-                        List.of("WORD_STRUCTURE"), List.of("t1"), List.of("từ láy")))))));
-    }
-
-    @Test
-    void generalChatSendsTheMatchingBookEntryWithoutAnswerBearingLabels() throws Exception {
-        MockHttpSession session = registerAndLogin(uniqueUsername("kgen"));
-
-        JsonNode request = generalChat(session, "Giúp em câu 2 của văn bản Cây khế sau nhà");
-
-        assertThat(block(request)).contains("<sach trang_thai=\"khop\">")
-                .contains("Lớp 6, Bài 1 \"Khu vườn nhỏ\"")
-                .contains("Tìm hai từ láy trong đoạn văn thứ nhất.")
-                .doesNotContain("Truyện ngắn").doesNotContain("Mai Lan").doesNotContain("Tên tệp do quản trị đặt");
-        assertThat(request.path("messages").path(0).path("content").asText()).contains("mo_ho");
-        JsonNode last = request.path("messages").get(request.path("messages").size() - 1);
-        assertThat(last.path("content").asText()).startsWith("Giúp em câu 2");
-    }
 
     @Test
     void generalChatSearchesOnlyTheStudentsOwnContent() throws Exception {
@@ -176,9 +131,7 @@ class ChatKnowledgeIT extends IntegrationTestBase {
         }
 
         String logs = output.getOut().substring(from);
-        for (String expected : List.of("Chat job started", "Content search:", "Neo4j call: operation=readCatalog",
-                "Neo4j result: operation=readCatalog status=ok", "Knowledge graph lookup: status=MATCH",
-                "Chat context: scope=general", "AI chat call: task=GENERAL_CHAT",
+        for (String expected : List.of("Chat job started", "Content search:", "Chat context: scope=general", "AI chat call: task=GENERAL_CHAT",
                 "AI HTTP request: method=POST path=/chat/completions", "AI HTTP response: path=/chat/completions",
                 "AI chat result: task=GENERAL_CHAT")) {
             assertThat(logs.lines().filter(line -> line.contains(expected)).toList()).as(expected).isNotEmpty()
@@ -194,9 +147,9 @@ class ChatKnowledgeIT extends IntegrationTestBase {
                 .doesNotContain("Tìm hình ảnh so sánh").doesNotContain(assignment.toString())
                 .doesNotContain(step.toString()).doesNotContain(attachment.toString());
 
-        // The message, the student's file, the graph, the model's reply and the API key never reach the log.
+        // The message, the student's file, the model's reply and the API key never reach the log.
         assertThat(logs).doesNotContain("Cây khế").doesNotContain("Thái Sơn").doesNotContain("Giúp em")
-                .doesNotContain("từ láy").doesNotContain("Khu vườn").doesNotContain("đoạn riêng")
+                .doesNotContain("đoạn riêng")
                 .doesNotContain(FakeOpenRouter.TRANSCRIBED).doesNotContain(FakeOpenRouter.API_KEY);
     }
 

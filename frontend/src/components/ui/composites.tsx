@@ -1,10 +1,9 @@
-import { BookOpen } from 'lucide-react';
-import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId } from 'react';
-import { Input } from './input';
+import { BookOpen, Eye, EyeOff } from 'lucide-react';
+import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId, useState } from 'react';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput, InputGroupTextarea } from './input-group';
 import { Label } from './label';
 import { Select } from './select';
 import { Spinner } from './spinner';
-import { Textarea } from './textarea';
 
 interface FieldShellProps {
   label: string;
@@ -36,31 +35,62 @@ function FieldShell({ label, hint, error, children }: FieldShellProps) {
   );
 }
 
+/**
+ * A labelled text field built as an input group. `start` and `end` are addons (an icon, text); a password field gets a
+ * show/hide button at the end by itself.
+ */
 export function TextField({
   label,
   hint,
   error,
+  start,
+  end,
+  type,
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode; error?: string }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { label: string; hint?: ReactNode; error?: string; start?: ReactNode; end?: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  const password = type === 'password';
   return (
     <FieldShell label={label} hint={hint} error={error}>
       {({ id, describedBy }) => (
-        <Input id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...rest} />
+        <InputGroup>
+          <InputGroupInput id={id} type={password && shown ? 'text' : type} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...rest} />
+          {start && <InputGroupAddon>{start}</InputGroupAddon>}
+          {(end || password) && (
+            <InputGroupAddon align="inline-end">
+              {end}
+              {password && (
+                <InputGroupButton size="icon" aria-label={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={shown} onClick={() => setShown((value) => !value)} className="h-8 w-8 sm:h-7 sm:w-7">
+                  {shown ? <EyeOff aria-hidden className="h-4 w-4" /> : <Eye aria-hidden className="h-4 w-4" />}
+                </InputGroupButton>
+              )}
+            </InputGroupAddon>
+          )}
+        </InputGroup>
       )}
     </FieldShell>
   );
 }
 
+/** A labelled textarea as an input group; with a `maxLength` the footer shows how many characters are used. */
 export function TextArea({
   label,
   hint,
   error,
   ...rest
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string; hint?: ReactNode; error?: string }) {
+  const used = typeof rest.value === 'string' ? rest.value.length : undefined;
   return (
     <FieldShell label={label} hint={hint} error={error}>
       {({ id, describedBy }) => (
-        <Textarea id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} {...rest} />
+        <InputGroup>
+          <InputGroupTextarea id={id} aria-describedby={describedBy} aria-invalid={error ? true : undefined} className="min-h-40" {...rest} />
+          {rest.maxLength !== undefined && used !== undefined && (
+            <InputGroupAddon align="block-end" className="justify-end text-xs tabular-nums">
+              {used}/{rest.maxLength}
+            </InputGroupAddon>
+          )}
+        </InputGroup>
       )}
     </FieldShell>
   );
@@ -91,8 +121,8 @@ export function LoadingBlock({ label = 'Đang tải...' }: { label?: string }) {
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-3xl bg-surface px-6 py-14 text-center shadow-apple">
-      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-700/10 text-accent-700">
+    <div className="surface px-6 py-14 text-center">
+      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-accent-700/10 text-accent-700">
         <BookOpen aria-hidden="true" className="h-7 w-7" />
       </span>
       <p className="text-[17px] font-semibold tracking-tight text-gray-900">{title}</p>

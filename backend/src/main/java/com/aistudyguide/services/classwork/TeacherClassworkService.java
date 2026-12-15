@@ -3,6 +3,7 @@ package com.aistudyguide.services.classwork;
 import com.aistudyguide.common.exception.ApiException;
 import com.aistudyguide.dto.request.CreateClassworkRequest;
 import com.aistudyguide.dto.response.ClassSubmissionResponse;
+import com.aistudyguide.dto.response.SubmissionStatusResponse;
 import com.aistudyguide.dto.response.TeacherClassworkResponse;
 import com.aistudyguide.entity.classwork.ClassAssignment;
 import com.aistudyguide.repo.classroom.ClassroomRepository;
@@ -55,6 +56,11 @@ public class TeacherClassworkService {
     @Transactional(readOnly = true)
     public List<ClassSubmissionResponse> submissions(UUID teacherId, UUID classId, UUID assignmentId) {
         return submissions.findForTeacher(owned(teacherId, classId, assignmentId).getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SubmissionStatusResponse> status(UUID teacherId, UUID classId, UUID assignmentId) {
+        return submissions.findStatus(classId, owned(teacherId, classId, assignmentId).getId());
     }
 
     /** Submissions go with it (database cascade). */

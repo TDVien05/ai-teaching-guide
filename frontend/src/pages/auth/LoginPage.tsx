@@ -51,7 +51,7 @@ export function LoginPage() {
           required
         />
         {login.isError && <Alert tone="error">{errorMessage(login.error)}</Alert>}
-        <Button type="submit" variant="inverse" className="mt-1 min-h-12 w-full rounded-full font-semibold" loading={login.isPending} disabled={!username || !password}>
+        <Button type="submit" variant="inverse" className="mt-1 min-h-12 w-full font-semibold" loading={login.isPending} disabled={!username || !password}>
           Đăng nhập <ArrowRight aria-hidden className="h-4 w-4" />
         </Button>
       </form>

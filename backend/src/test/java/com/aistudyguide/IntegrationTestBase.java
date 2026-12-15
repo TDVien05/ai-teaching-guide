@@ -21,7 +21,6 @@ import org.springframework.test.web.servlet.MvcResult;
  * OpenRouter is left empty, just like running Compose without a key.
  */
 @SpringBootTest(properties = {"app.llm.api-key=", "app.llm.model=", "app.embedding.model=",
-        "app.knowledge.neo4j-uri=",
         "app.upload.dir=${java.io.tmpdir}/aisg-test-uploads"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)

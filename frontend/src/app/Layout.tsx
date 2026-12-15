@@ -1,40 +1,34 @@
 import { BarChart3, ClipboardList, Map as MapIcon, Plus, Settings, ShieldCheck, Users, X } from 'lucide-react';
-import { Menu as MenuIcon, X as XIcon } from 'lucide';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
-import { MorphingIcon } from '../components/motion/MorphingIcon';
-import { SidebarAccount } from '../components/common/SidebarAccount';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { TutorIcon } from '../components/common/TutorIcon';
 import { Wordmark } from '../components/common/Wordmark';
-import { useSidebarMotion } from '../components/motion/gsapMotion';
+import { WorkspaceLayout, type NavGroup, type SidebarSlotState } from '../components/common/WorkspaceLayout';
 import { usePageEnter } from '../components/motion/usePageEnter';
 import { useSmoothScroll, type ScrollMode } from '../components/motion/useSmoothScroll';
 import { ThemeToggle } from '../components/common/ThemeToggle';
 import { useMe } from '../features/auth/api';
 import { CHAT_HISTORY_EVENT, loadChatStore, saveChatStore, type ChatStore } from '../features/chat/localHistory';
+import { buttonVariants } from '../components/ui';
 
-const sideLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition duration-200 ease-apple ${isActive ? 'bg-active text-gray-900' : 'text-gray-600 hover:bg-hover hover:text-gray-900'}`;
+const LEARNING: NavGroup = {
+  title: 'Học tập cùng AI',
+  entries: [
+    { key: 'chat', to: '/', label: 'Trợ giảng Ngữ văn', icon: TutorIcon, end: true },
+    { key: 'assignments', to: '/assignments', label: 'Bài tập & lộ trình', icon: MapIcon },
+    { key: 'statistics', to: '/statistics', label: 'Thống kê học tập', icon: BarChart3 },
+    { key: 'classes', to: '/classes', label: 'Lớp học của em', icon: Users },
+    { key: 'classwork', to: '/classwork', label: 'Bài tập lớp giao', icon: ClipboardList },
+  ],
+};
 
-function AppNavigation({ onNavigate }: { onNavigate: () => void }) {
-  return (
-    <>
-      <div className="px-3 pb-2 pt-5 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500">Học tập cùng AI</div>
-      <nav className="space-y-1" aria-label="Điều hướng học tập">
-        <NavLink onClick={onNavigate} to="/" end className={sideLinkClass}><TutorIcon className="h-6 w-6" /> Trợ giảng Ngữ văn <span className="ml-auto rounded-full bg-accent-700/10 px-2 py-0.5 text-[10px] font-semibold text-accent-800">Học tập</span></NavLink>
-        <NavLink onClick={onNavigate} to="/assignments" className={sideLinkClass}><MapIcon aria-hidden className="h-5 w-5 shrink-0" /> Bài tập &amp; lộ trình</NavLink>
-        <NavLink onClick={onNavigate} to="/statistics" className={sideLinkClass}><BarChart3 aria-hidden className="h-5 w-5 shrink-0" /> Thống kê học tập</NavLink>
-        <NavLink onClick={onNavigate} to="/classes" className={sideLinkClass}><Users aria-hidden className="h-5 w-5 shrink-0" /> Lớp học của em</NavLink>
-        <NavLink onClick={onNavigate} to="/classwork" className={sideLinkClass}><ClipboardList aria-hidden className="h-5 w-5 shrink-0" /> Bài tập lớp giao</NavLink>
-      </nav>
-      <div className="mt-auto border-t border-hairline pt-3">
-        <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500">Cài đặt &amp; hỗ trợ</div>
-        <NavLink onClick={onNavigate} to="/settings" className={sideLinkClass}><Settings aria-hidden className="h-5 w-5 shrink-0" /> Cài đặt</NavLink>
-        <Link onClick={onNavigate} to="/privacy" className="flex min-h-10 items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium text-gray-600 transition duration-200 ease-apple hover:bg-hover hover:text-gray-900"><ShieldCheck aria-hidden className="h-5 w-5 shrink-0" /> Quyền riêng tư</Link>
-      </div>
-    </>
-  );
-}
+const SETTINGS: NavGroup = {
+  title: 'Cài đặt & hỗ trợ',
+  entries: [
+    { key: 'settings', to: '/settings', label: 'Cài đặt', icon: Settings },
+    { key: 'privacy', to: '/privacy', label: 'Quyền riêng tư', icon: ShieldCheck },
+  ],
+};
 
 function ConversationHistory({ userId, onNavigate }: { userId: string; onNavigate: () => void }) {
   const storeKey = `study-guide-general-chat:${userId}`;
@@ -67,18 +61,18 @@ function ConversationHistory({ userId, onNavigate }: { userId: string; onNavigat
   }
 
   return (
-    <section className="mt-5 flex min-h-0 flex-1 flex-col">
-      <h2 className="px-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-gray-500">Lịch sử trò chuyện</h2>
+    <section aria-labelledby="chat-history-title">
+      <h2 id="chat-history-title" className="flex h-8 items-center px-2 text-xs font-medium text-gray-500">Lịch sử trò chuyện</h2>
       {store.conversations.length === 0 ? (
-        <p className="px-3 py-3 text-sm leading-6 text-gray-500">Các câu hỏi của em sẽ được lưu ở đây.</p>
+        <p className="px-2 py-2 text-sm leading-6 text-gray-500">Các câu hỏi của em sẽ được lưu ở đây.</p>
       ) : (
-        <ul className="mt-2 min-h-0 flex-1 space-y-1 overflow-y-auto">
+        <ul className="max-h-64 space-y-0.5 overflow-y-auto">
           {[...store.conversations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((conversation) => (
-            <li key={conversation.id} className={`group flex items-center gap-1 rounded-[10px] transition duration-200 ease-apple ${conversation.id === activeId ? 'bg-active' : 'hover:bg-hover'}`}>
-              <Link onClick={onNavigate} to={`/?conversation=${encodeURIComponent(conversation.id)}`} className="min-w-0 flex-1 truncate px-3 py-2.5 text-left text-sm text-gray-800" aria-current={conversation.id === activeId ? 'page' : undefined}>
+            <li key={conversation.id} className={`group flex items-center gap-1 rounded-md transition-colors duration-150 ${conversation.id === activeId ? 'bg-active' : 'hover:bg-hover'}`}>
+              <Link onClick={onNavigate} to={`/?conversation=${encodeURIComponent(conversation.id)}`} className="min-w-0 flex-1 truncate px-2 py-2 text-left text-sm text-gray-800 md:py-1.5" aria-current={conversation.id === activeId ? 'page' : undefined}>
                 {conversation.title}
               </Link>
-              <button type="button" aria-label={`Xóa ${conversation.title}`} title="Xóa cuộc trò chuyện" onClick={() => deleteConversation(conversation.id, conversation.title)} className="mr-1 rounded-full p-1.5 text-gray-400 opacity-60 transition hover:bg-active hover:text-[#ff3b30] hover:opacity-100 focus-visible:text-[#ff3b30] focus-visible:opacity-100 group-hover:opacity-100">
+              <button type="button" aria-label={`Xóa ${conversation.title}`} title="Xóa cuộc trò chuyện" onClick={() => deleteConversation(conversation.id, conversation.title)} className="mr-1 rounded-lg p-1.5 text-gray-400 opacity-60 transition hover:bg-active hover:text-[#ff3b30] hover:opacity-100 focus-visible:text-[#ff3b30] focus-visible:opacity-100 group-hover:opacity-100">
                 <X aria-hidden className="h-4 w-4" />
               </button>
             </li>
@@ -94,15 +88,11 @@ export function Layout() {
   const location = useLocation();
   const user = me.data;
   const isChatHome = location.pathname === '/';
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const scrollMode: ScrollMode = isChatHome ? 'none' : user ? 'element' : 'window';
   useSmoothScroll(scrollMode, mainRef, contentRef, location.pathname);
   usePageEnter(contentRef, location.pathname);
-  const sidebarRef = useRef<HTMLElement>(null);
-  const overlayRef = useRef<HTMLButtonElement>(null);
-  useSidebarMotion(sidebarRef, overlayRef, sidebarOpen);
 
   useEffect(() => {
     // Job events are a student endpoint. An admin passes through this layout for a moment right after logging in.
@@ -132,39 +122,26 @@ export function Layout() {
     </footer>
   );
 
-  return (
-    <div className={user ? 'flex h-dvh flex-col overflow-hidden' : 'app-backdrop flex min-h-dvh flex-col'}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
-        Bỏ qua tới nội dung chính
-      </a>
-      {/* Signed-in desktop screens have no top bar: the sidebar carries the brand and the account. */}
-      <header className={`glass z-30 shrink-0 border-b border-hairline ${user ? 'md:hidden' : ''}`}>
-        <div className="flex w-full items-center gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
-          {user && <button type="button" aria-label={sidebarOpen ? 'Đóng thanh bên' : 'Mở thanh bên'} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)} className="flex h-11 w-11 items-center justify-center rounded-full text-gray-600 transition hover:bg-fill md:hidden"><MorphingIcon icon={sidebarOpen ? XIcon : MenuIcon} size={20} /></button>}
-          <Link to="/" aria-label="AI Study Guide, trang chủ" className="flex min-w-0 items-center gap-2 text-gray-900 sm:gap-3">
-            <TutorIcon className="h-8 w-8 sm:hidden" />
-            <Wordmark className="hidden h-[22px] sm:block" />
-            <span className="hidden border-l border-hairline pl-3 text-xs text-gray-500 lg:block">Học thông minh hơn mỗi ngày</span>
-          </Link>
-          {!user && <ThemeToggle className="ml-auto" />}
-        </div>
-      </header>
+  if (user) {
+    const newChat = ({ collapsed, close }: SidebarSlotState) => (
+      <Link to="/?new=1" onClick={close} aria-label="Cuộc trò chuyện mới" className={buttonVariants({ className: collapsed ? 'md:w-8 md:px-0' : '' })}>
+        <Plus aria-hidden className="h-4 w-4 shrink-0" />
+        <span className={collapsed ? 'md:sr-only' : ''}>Cuộc trò chuyện mới</span>
+      </Link>
+    );
+    const history = ({ close }: SidebarSlotState): NavGroup => ({
+      entries: [],
+      content: <ConversationHistory userId={user.id} onNavigate={close} />,
+    });
 
-      {user ? (
-        <div className="relative flex min-h-0 flex-1 overflow-hidden">
-          {sidebarOpen && <button ref={overlayRef} type="button" aria-label="Đóng thanh bên" className="absolute inset-0 z-10 bg-black/25 backdrop-blur-[2px] md:hidden" onClick={() => setSidebarOpen(false)} />}
-          <aside ref={sidebarRef} className={`${sidebarOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'} absolute inset-y-0 left-0 z-20 flex w-72 flex-col overflow-y-auto border-r border-hairline bg-gray-100/90 p-3 backdrop-blur-2xl md:visible md:relative md:translate-x-0`}>
-            <Link to="/" onClick={() => setSidebarOpen(false)} aria-label="AI Study Guide, trang chủ" className="mb-3 hidden shrink-0 px-2 pt-1 text-gray-900 md:block">
-              <Wordmark className="h-[18px]" />
-            </Link>
-            <Link to="/?new=1" onClick={() => setSidebarOpen(false)} className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-accent-700 px-4 text-[15px] font-medium text-white transition duration-200 ease-apple hover:bg-accent-600 active:scale-[0.97]">
-              <Plus aria-hidden className="h-4 w-4" /> Cuộc trò chuyện mới
-            </Link>
-            <ConversationHistory userId={user.id} onNavigate={() => setSidebarOpen(false)} />
-            <AppNavigation onNavigate={() => setSidebarOpen(false)} />
-            <SidebarAccount className="-mx-3 -mb-3 mt-3 shrink-0" />
-          </aside>
-          <main ref={mainRef} id="main" className={isChatHome ? 'min-w-0 flex-1 overflow-hidden' : 'app-backdrop min-w-0 flex-1 overflow-y-auto'}>
+    return (
+      <WorkspaceLayout
+        title="Học tập cùng AI"
+        navLabel="Điều hướng học tập"
+        top={newChat}
+        groups={[LEARNING, history, SETTINGS]}
+        main={
+          <main ref={mainRef} id="main" className={isChatHome ? 'min-h-0 min-w-0 flex-1 overflow-hidden' : 'app-backdrop min-h-0 min-w-0 flex-1 overflow-y-auto'}>
             {/* One wrapper for Lenis and the page transition. Signed-in pages scroll it, footer included. */}
             <div ref={contentRef} className={isChatHome ? 'h-full' : 'flex min-h-full flex-col'}>
               <div className={isChatHome ? 'h-full' : 'flex-1 px-4 py-5 sm:px-6 lg:px-8 lg:py-7'}>
@@ -173,12 +150,28 @@ export function Layout() {
               {!isChatHome && footer}
             </div>
           </main>
-        </div>
-      ) : (
-        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6"><div ref={contentRef}><Outlet /></div></main>
-      )}
+        }
+      />
+    );
+  }
 
-      {!user && !isChatHome && footer}
+  return (
+    <div className="app-backdrop flex min-h-dvh flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">
+        Bỏ qua tới nội dung chính
+      </a>
+      <header className="glass z-30 shrink-0 border-b border-hairline">
+        <div className="flex w-full items-center gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
+          <Link to="/" aria-label="AI Study Guide, trang chủ" className="flex min-w-0 items-center gap-2 text-gray-900 sm:gap-3">
+            <TutorIcon className="h-8 w-8 sm:hidden" />
+            <Wordmark className="hidden h-[22px] sm:block" />
+            <span className="hidden border-l border-hairline pl-3 text-xs text-gray-500 lg:block">Học thông minh hơn mỗi ngày</span>
+          </Link>
+          <ThemeToggle className="ml-auto" />
+        </div>
+      </header>
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6"><div ref={contentRef}><Outlet /></div></main>
+      {!isChatHome && footer}
     </div>
   );
 }

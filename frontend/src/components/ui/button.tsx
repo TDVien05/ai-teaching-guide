@@ -3,21 +3,22 @@ import { Loader2 } from 'lucide-react';
 import { type ButtonHTMLAttributes } from 'react';
 import { cn } from '../../lib/utils';
 
+// shadcn's outline button. Variants differ only in text colour; 44px tall on phones for touch.
 const buttonVariants = cva(
-  'inline-flex select-none items-center justify-center gap-2 rounded-full text-[15px] font-medium tracking-[-0.01em] transition-all duration-200 ease-apple active:scale-[0.97] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent-700/30 disabled:cursor-not-allowed disabled:active:scale-100',
+  'inline-flex select-none items-center justify-center gap-2 rounded-lg border border-gray-300 bg-surface text-sm font-medium shadow-xs transition-colors duration-200 ease-apple hover:bg-fill active:translate-y-px focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-accent-700/30 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0',
   {
     variants: {
       variant: {
-        primary: 'bg-accent-700 text-white hover:bg-accent-600 disabled:opacity-40',
-        secondary: 'bg-fill text-gray-900 hover:bg-gray-200 disabled:text-gray-400',
-        danger: 'bg-[#ff3b30] text-white hover:brightness-95 disabled:opacity-40',
-        ghost: 'text-accent-800 hover:bg-fill disabled:text-gray-400',
-        inverse: 'bg-white text-gray-900 hover:bg-gray-200 disabled:opacity-40',
+        primary: 'text-gray-900',
+        secondary: 'text-gray-900',
+        danger: 'text-[#d70015] dark:text-[#ff8a80]',
+        ghost: 'text-accent-800',
+        inverse: 'text-gray-900',
       },
       size: {
-        default: 'min-h-11 px-5 py-2',
-        sm: 'min-h-8 px-3.5 py-1 text-[13px]',
-        icon: 'h-10 w-10',
+        default: 'min-h-11 px-3.5 py-1.5 sm:min-h-9',
+        sm: 'min-h-8 px-2.5 py-1 text-[13px]',
+        icon: 'h-11 w-11 sm:h-9 sm:w-9',
       },
     },
     defaultVariants: {

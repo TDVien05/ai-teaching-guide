@@ -1,9 +1,9 @@
-import { ChevronRight, FileText, Network, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, FileText, Plus, Trash2 } from 'lucide-react';
 import { Fragment, useId, useState } from 'react';
 import type { Grade, LibraryDocument } from '../../lib/api/types';
 import { formatDate } from '../../lib/format';
 import { cn } from '../../lib/utils';
-import { GraphResult, progressSummary, ProgressTrack, UploadTaskList } from './UploadProgress';
+import { progressSummary, ProgressTrack, UploadTaskList } from './UploadProgress';
 
 /** One colour per grade so groups are easy to tell apart. The label always carries the meaning too. */
 const GRADE_BADGE: Record<Grade, string> = {
@@ -23,12 +23,11 @@ interface DocumentGroupProps {
   documents: LibraryDocument[];
   deleting: boolean;
   onDelete: (document: LibraryDocument) => void;
-  onBuildGraph: (document: LibraryDocument) => void;
   onAdd: (grade: Grade) => void;
 }
 
 /** A collapsible list of the documents of one grade. Secondary columns move under the title on small screens. */
-export function DocumentGroup({ grade, documents, deleting, onDelete, onBuildGraph, onAdd }: DocumentGroupProps) {
+export function DocumentGroup({ grade, documents, deleting, onDelete, onAdd }: DocumentGroupProps) {
   const [open, setOpen] = useState(true);
   const regionId = useId();
   /** Documents whose task list is shown. */
@@ -76,11 +75,6 @@ export function DocumentGroup({ grade, documents, deleting, onDelete, onBuildGra
                         <ChevronRight aria-hidden className={cn('h-3 w-3 shrink-0', expanded.has(document.id) && 'rotate-90')} />
                         {progressSummary(document)}
                       </button>
-                      {document.canBuildGraph && (
-                        <button type="button" onClick={() => onBuildGraph(document)} aria-label={`${document.status === 'FAILED' ? 'Thử lại đồ thị tri thức' : 'Đưa vào đồ thị tri thức'}: ${document.title}`} className="mt-1.5 flex min-h-8 items-center gap-1.5 rounded-lg border border-accent-700/30 px-2.5 text-xs font-semibold text-accent-800 hover:bg-accent-50">
-                          <Network aria-hidden className="h-3.5 w-3.5" /> {document.status === 'FAILED' ? 'Thử lại' : 'Đưa vào đồ thị tri thức'}
-                        </button>
-                      )}
                       {document.status === 'PROCESSING' && (
                         <div className="mt-1.5 max-w-xs"><ProgressTrack done={document.stepsDone} total={document.steps.length} label={`Tiến trình của ${document.title}`} /></div>
                       )}
@@ -102,7 +96,6 @@ export function DocumentGroup({ grade, documents, deleting, onDelete, onBuildGra
                     <div className="max-w-md">
                       <UploadTaskList document={document} />
                       {document.errorMessage && <p className={cn('mt-2 text-sm', document.status === 'FAILED' ? 'text-rose-700' : 'text-gray-600')}>{document.errorMessage}</p>}
-                      <div className="mt-2"><GraphResult document={document} /></div>
                     </div>
                   </td>
                 </tr>

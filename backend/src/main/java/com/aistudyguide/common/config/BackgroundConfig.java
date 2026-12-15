@@ -71,19 +71,6 @@ public class BackgroundConfig {
         return executor;
     }
 
-    /** Knowledge graph jobs run one at a time and can take many minutes. They only hold document ids while waiting. */
-    @Bean(name = "knowledgeExecutor", destroyMethod = "shutdown")
-    public ThreadPoolTaskExecutor knowledgeExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(1);
-        executor.setMaxPoolSize(1);
-        executor.setQueueCapacity(100);
-        executor.setThreadNamePrefix("knowledge-");
-        executor.setTaskDecorator(MDC_TASKS);
-        executor.initialize();
-        return executor;
-    }
-
     @Bean(name = "embeddingExecutor", destroyMethod = "shutdown")
     public ThreadPoolTaskExecutor embeddingExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

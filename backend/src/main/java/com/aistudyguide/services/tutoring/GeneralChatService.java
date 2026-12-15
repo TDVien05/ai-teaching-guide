@@ -128,11 +128,10 @@ public class GeneralChatService {
                     .filter(h -> h != null && h.content() != null && !"STUDENT".equals(h.role()))
                     .map(h -> h.content())
                     .toList();
-            List<String> questions = reference.map(ReferenceBlock::bookPart).stream().toList();
             String answer = GuardedReply.ask(messages, () -> cleanAnswer(chat.chat(new OpenRouterChatClient.ChatCall(
                             LlmUsage.Task.GENERAL_CHAT, userId, null, messages, 2400,
                             OpenRouterChatClient.Options.TUTOR_CHAT)).content()),
-                    new AnswerLeakCheck.Context(studentMessages, null, shown, questions));
+                    new AnswerLeakCheck.Context(studentMessages, null, shown, List.of()));
             if (answer.isBlank()) {
                 throw new ApiException(HttpStatus.BAD_GATEWAY, "AI_INCOMPLETE_RESPONSE",
                         "Trợ giảng chưa trả lời trọn vẹn được. Em gửi lại câu hỏi nhé.");

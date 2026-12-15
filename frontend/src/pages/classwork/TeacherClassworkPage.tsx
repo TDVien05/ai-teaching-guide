@@ -3,9 +3,10 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { QueryError } from '../../components/common/QueryError';
 import { DraftImport } from '../../components/classwork/DraftImport';
 import { GradingPlaceholder } from '../../components/classwork/GradingPlaceholder';
+import { SubmissionStatusTable } from '../../components/classwork/SubmissionStatusTable';
 import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader, SelectField, TextArea, TextField } from '../../components/ui';
 import { useTeacherClasses } from '../../features/classes/api';
-import { useCreateClasswork, useDeleteClasswork, useSubmissions, useTeacherClasswork } from '../../features/classwork/api';
+import { useCreateClasswork, useDeleteClasswork, useTeacherClasswork } from '../../features/classwork/api';
 import { errorMessage } from '../../lib/api/client';
 import type { TeacherClasswork } from '../../lib/api/types';
 import { formatDateTime } from '../../lib/format';
@@ -42,26 +43,6 @@ function CreateForm({ classId, onDone }: { classId: string; onDone?: () => void 
         </Button>
       </div>
     </form>
-  );
-}
-
-function Submissions({ classId, id }: { classId: string; id: string }) {
-  const submissions = useSubmissions(classId, id);
-  if (submissions.isPending) return <LoadingBlock />;
-  if (submissions.isError) return <QueryError error={submissions.error} onRetry={() => submissions.refetch()} />;
-  if (submissions.data.length === 0) return <p className="mt-3 text-sm text-gray-500">Chưa có học sinh nào nộp bài.</p>;
-  return (
-    <ul className="mt-3 flex flex-col gap-3">
-      {submissions.data.map((submission, index) => (
-        // Names are not unique and submissions carry no id, so the position is part of the key.
-        <li key={`${index}-${submission.submittedAt}`} className="rounded-2xl bg-fill p-3">
-          <p className="text-sm font-semibold text-gray-900">
-            {submission.displayName} <span className="font-normal text-gray-500">· nộp {formatDateTime(submission.submittedAt)}</span>
-          </p>
-          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-800">{submission.content}</p>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -103,7 +84,7 @@ function WorkCard({ classId, work }: { classId: string; work: TeacherClasswork }
 
         <div className="flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
           <Button variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-            {open ? 'Ẩn bài nộp' : `Xem bài nộp (${work.submissionCount})`}
+            {open ? 'Ẩn tình trạng nộp bài' : `Tình trạng nộp bài (${work.submissionCount} đã nộp)`}
           </Button>
           <Button
             variant="ghost"
@@ -117,7 +98,7 @@ function WorkCard({ classId, work }: { classId: string; work: TeacherClasswork }
           </Button>
         </div>
         {remove.isError && <Alert tone="error">{errorMessage(remove.error)}</Alert>}
-        {open && <Submissions classId={classId} id={work.id} />}
+        {open && <SubmissionStatusTable classId={classId} assignmentId={work.id} dueAt={work.dueAt ?? null} />}
         <GradingPlaceholder title={work.title} />
       </Card>
     </li>

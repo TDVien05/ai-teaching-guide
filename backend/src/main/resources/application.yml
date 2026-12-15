@@ -31,9 +31,6 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
-  autoconfigure:
-    # The Neo4j driver is created lazily by KnowledgeGraphStore, so the app starts and stays healthy without it.
-    exclude: org.springframework.boot.autoconfigure.neo4j.Neo4jAutoConfiguration
   flyway:
     enabled: true
   servlet:
@@ -72,13 +69,6 @@ app:
   library:
     max-file-mb: ${LIBRARY_MAX_FILE_MB:50}
     max-pdf-pages: ${LIBRARY_MAX_PDF_PAGES:300}
-  knowledge:
-    # Empty URI or password -> documents are stored but no graph is built.
-    neo4j-uri: ${NEO4J_URI:}
-    neo4j-username: ${NEO4J_USERNAME:neo4j}
-    neo4j-password: ${NEO4J_PASSWORD:}
-    # Each page sent to the AI is a paid call.
-    max-pages: ${KNOWLEDGE_MAX_PAGES:150}
   admin-seed:
     # Both empty -> no admin account is created. Never commit real values.
     username: ${ADMIN_SEED_USERNAME:}
