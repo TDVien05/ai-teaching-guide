@@ -304,6 +304,9 @@ Only this section holds current state; the teacher section below is history. `J`
   | S3-AC10 | `lets the next step send at once, ignores the old reply and shows the saved reply on return` |
   | S3-AC11 | `focuses the new heading after the link and puts main back at the top`, `does not focus the heading on a first open`, `does not focus the heading when a roadmap list link opens a step` |
   | S3-AC12 | `links to the first open step on the roadmap and shows no summary while work is left`, `shows the closing summary with the hints per step when all steps are done`, `shows the closing summary without a hint sentence when no hints were asked` |
+- **Found by the end-of-session checks, fixed.**
+  - `npm test` exited 1 at random although every test passed: ScrollTrigger's 250 ms timer ran after jsdom was closed (teacher item T7). `F/test/setup.ts` now stops it after each file; 6 runs in a row exited 0.
+  - `smoke.sh` still expected `503` for roadmap generation and confirmed a mathematics prompt. With AI configured it now confirms a Literature prompt and expects a real roadmap, so each run makes one paid call; without AI it still expects `503 LLM_NOT_CONFIGURED`.
 
 ---
 

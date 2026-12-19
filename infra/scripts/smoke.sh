@@ -98,10 +98,16 @@ ASSIGNMENT_ID="$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' "$TMP/body" | head -1
 expect 422 "Roadmap trước khi xác nhận đề" POST "/api/v1/assignments/$ASSIGNMENT_ID/roadmap"
 body_has 'INPUT_NEEDS_CONFIRMATION'
 expect 200 "Xác nhận đề" PATCH "/api/v1/assignments/$ASSIGNMENT_ID/prompt" \
-  '{"promptText":"Tìm hai số biết tổng và hiệu của chúng."}'
+  '{"promptText":"Đọc hai câu ca dao sau rồi nêu cảm nghĩ của em về tình cảm gia đình: Công cha như núi Thái Sơn, Nghĩa mẹ như nước trong nguồn chảy ra."}'
 body_has '"status":"CONFIRMED"'
-expect 503 "Tạo roadmap (Phase 1 chưa gọi AI)" POST "/api/v1/assignments/$ASSIGNMENT_ID/roadmap"
-if [ "$LLM_CONFIGURED" = true ]; then body_has 'LLM_NOT_IMPLEMENTED'; else body_has 'LLM_NOT_CONFIGURED'; fi
+if [ "$LLM_CONFIGURED" = true ]; then
+  # One real (paid) model call.
+  expect 200 "Tạo roadmap bằng AI" POST "/api/v1/assignments/$ASSIGNMENT_ID/roadmap"
+  body_has '"status":"ROADMAP_READY"'; body_has '"guidingQuestion":"'
+else
+  expect 503 "Tạo roadmap khi chưa cấu hình AI" POST "/api/v1/assignments/$ASSIGNMENT_ID/roadmap"
+  body_has 'LLM_NOT_CONFIGURED'
+fi
 expect 200 "Danh sách bài tập" GET /api/v1/assignments
 body_has "$ASSIGNMENT_ID"
 expect 200 "Thống kê" GET /api/v1/me/statistics
