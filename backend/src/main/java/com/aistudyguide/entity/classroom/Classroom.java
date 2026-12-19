@@ -45,6 +45,8 @@ public class Classroom {
         this.joinPasswordHash = joinPasswordHash;
     }
 
+    public void rename(String name) { this.name = name; }
+
     public void changeJoinPasswordHash(String hash) { this.joinPasswordHash = hash; }
 
     public UUID getId() { return id; }

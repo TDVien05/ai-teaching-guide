@@ -60,6 +60,20 @@ public class TeacherClassService {
         return members.findMembers(owned(teacherId, classId).getId());
     }
 
+    /**
+     * Not transactional (like delete): the name is saved first, then the events already in Google are recreated with it.
+     * A Google failure never undoes the rename.
+     */
+    public void rename(UUID teacherId, UUID classId, String name) {
+        Classroom classroom = owned(teacherId, classId);
+        String trimmed = name.trim();
+        if (trimmed.equals(classroom.getName())) return;
+        classroom.rename(trimmed);
+        classes.save(classroom);
+        log.info("Class renamed");
+        schedules.recreateEvents(teacherId, classroom);
+    }
+
     /** Members stay in the class; only later joins need the new password. */
     @Transactional
     public void changePassword(UUID teacherId, UUID classId, String joinPassword) {

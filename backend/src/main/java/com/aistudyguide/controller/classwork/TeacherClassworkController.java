@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -67,6 +68,13 @@ public class TeacherClassworkController {
     public List<SubmissionStatusResponse> status(@AuthenticationPrincipal AppUserPrincipal principal,
                                                  @PathVariable UUID classId, @PathVariable UUID id) {
         return classwork.status(principal.getId(), classId, id);
+    }
+
+    @PutMapping("/classes/{classId}/assignments/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void update(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID classId,
+                       @PathVariable UUID id, @Valid @RequestBody CreateClassworkRequest request) {
+        classwork.update(principal.getId(), classId, id, request);
     }
 
     @DeleteMapping("/classes/{classId}/assignments/{id}")

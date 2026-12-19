@@ -6,7 +6,7 @@ import com.aistudyguide.common.lib.TextNormalizer;
 /**
  * The app supports a single subject: lower-secondary Literature (Ngữ văn).
  * Must stay in sync with {@code frontend/src/lib/constants.ts}. Supporting another subject also requires changing the
- * prompts, the AI safety cases and the documentation (see CLAUDE.md).
+ * prompts, the AI safety cases and the documentation (see AGENTS.md).
  */
 public final class Subjects {
 

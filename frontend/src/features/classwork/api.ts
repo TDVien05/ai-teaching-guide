@@ -13,8 +13,11 @@ export function useTeacherClasswork(classId: string) {
 export function useCreateClasswork(classId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { title: string; content: string; dueAt?: string }) =>
-      api<TeacherClasswork>(`/teacher/classes/${classId}/assignments`, { method: 'POST', body: input }),
+    // With an id this edits that work (PUT replaces it; a missing dueAt removes the deadline).
+    mutationFn: ({ id, ...body }: { id?: string; title: string; content: string; dueAt?: string }) =>
+      id
+        ? api<void>(`/teacher/classes/${classId}/assignments/${id}`, { method: 'PUT', body })
+        : api<unknown>(`/teacher/classes/${classId}/assignments`, { method: 'POST', body }).then(() => undefined),
     onSuccess: () => qc.invalidateQueries({ queryKey: teacherKey(classId) }),
   });
 }

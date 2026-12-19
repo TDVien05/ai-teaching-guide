@@ -46,6 +46,12 @@ public class ClassAssignment {
         this.dueAt = dueAt;
     }
 
+    public void update(String title, String content, Instant dueAt) {
+        this.title = title;
+        this.content = content;
+        this.dueAt = dueAt;
+    }
+
     public boolean closedAt(Instant now) {
         return dueAt != null && now.isAfter(dueAt);
     }

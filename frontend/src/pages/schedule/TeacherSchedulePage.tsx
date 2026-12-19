@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from 'react-router';
+import { Fragment } from 'react';
+import { Link,useSearchParams } from 'react-router';
 import { QueryError } from '../../components/common/QueryError';
 import { ScheduleForm } from '../../components/schedule/ScheduleForm';
 import { WeekTimetable } from '../../components/schedule/WeekTimetable';
@@ -84,10 +85,10 @@ export function TeacherSchedulePage() {
         </EmptyState>
       )}
       {list.length > 0 && (
-        <>
-          <ScheduleForm key={classId} classId={classId} />
+        <Fragment key={classId}>
+          <ScheduleForm classId={classId} />
           <WeekTimetable classId={classId} linked={Boolean(status.data?.linked)} />
-        </>
+        </Fragment>
       )}
     </div>
   );

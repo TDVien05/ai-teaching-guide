@@ -28,6 +28,14 @@ export function useAddSession(classId: string) {
   });
 }
 
+export function useUpdateSession(classId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: ScheduleInput & { id: string }) => api<ScheduleItem>(`/teacher/classes/${classId}/schedule/${id}`, { method: 'PUT', body: input }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: scheduleKey(classId) }),
+  });
+}
+
 export function useDeleteSession(classId: string) {
   const qc = useQueryClient();
   return useMutation({

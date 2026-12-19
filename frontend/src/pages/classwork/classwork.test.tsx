@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { jsonResponse, mockFetch, renderRoute } from '../../test/utils';
@@ -109,5 +109,118 @@ describe('classwork', () => {
     expect(within(screen.getByRole('dialog', { name: 'Bài làm · Mèo Con' })).getByText('Bài làm của em.')).toBeInTheDocument();
     // The table keeps its size: the text is in the drawer, not in a row.
     expect(within(table).queryByText('Bài làm của em.')).not.toBeInTheDocument();
+  });
+
+  // T1-AC9: the edit form opens with the current values; saving sends PUT, closes the form and shows the reloaded values.
+  it('edits handed-out work: the form opens prefilled and saving shows the reloaded values', async () => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    const due = new Date(2030, 0, 2, 8, 30).toISOString();
+    let current = { ...work, dueAt: due };
+    const { calls } = mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+      'GET /api/v1/teacher/classes/c1/assignments': () => jsonResponse([current]),
+      'PUT /api/v1/teacher/classes/c1/assignments/a1': (_url, init) => {
+        current = { ...current, ...JSON.parse(String(init.body)) };
+        return jsonResponse(undefined, 204);
+      },
+    });
+    renderRoute('/teacher/classes/c1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa bài tập' }));
+    expect(screen.getByLabelText('Tên bài tập')).toHaveValue('Cảm nhận ca dao');
+    expect(screen.getByLabelText('Đề bài')).toHaveValue('Công cha như núi Thái Sơn');
+    expect(screen.getByLabelText('Hạn nộp')).toHaveValue('2030-01-02T08:30');
+
+    await userEvent.clear(screen.getByLabelText('Tên bài tập'));
+    await userEvent.type(screen.getByLabelText('Tên bài tập'), 'Cảm nhận ca dao (đã sửa)');
+    await userEvent.clear(screen.getByLabelText('Đề bài'));
+    await userEvent.type(screen.getByLabelText('Đề bài'), 'Đọc lại và nêu cảm nhận về công cha.');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(await screen.findByRole('heading', { name: 'Cảm nhận ca dao (đã sửa)' })).toBeInTheDocument();
+    const put = calls.find((call) => call.init.method === 'PUT');
+    expect(JSON.parse(String(put?.init.body))).toEqual({
+      title: 'Cảm nhận ca dao (đã sửa)',
+      content: 'Đọc lại và nêu cảm nhận về công cha.',
+      dueAt: due,
+    });
+    expect(screen.queryByLabelText('Tên bài tập')).not.toBeInTheDocument();
+    expect(screen.getByText('Đọc lại và nêu cảm nhận về công cha.')).toBeInTheDocument();
+  });
+
+  // T1-AC10: an untouched stored deadline is sent exactly as stored; clearing the field sends no dueAt.
+  it('keeps the stored deadline unless it is changed or cleared', async () => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    const stored = '2020-01-01T00:00:30.123456Z';
+    const { calls } = mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+      'GET /api/v1/teacher/classes/c1/assignments': () => jsonResponse([{ ...work, dueAt: stored }]),
+      'PUT /api/v1/teacher/classes/c1/assignments/a1': () => jsonResponse(undefined, 204),
+    });
+    const sent = () => calls
+      .filter((call) => call.init.method === 'PUT')
+      .map((call) => JSON.parse(String(call.init.body)));
+    renderRoute('/teacher/classes/c1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa bài tập' }));
+    await userEvent.clear(screen.getByLabelText('Tên bài tập'));
+    await userEvent.type(screen.getByLabelText('Tên bài tập'), 'Đổi tên, giữ hạn');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0].dueAt).toBe(stored);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa bài tập' }));
+    fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1].dueAt ?? null).toBeNull();
+  });
+
+  // T1-AC11: a refused deadline keeps the form open with the typed values and shows the message in an alert.
+  it('keeps the edit form open with the typed values when the deadline is refused', async () => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+      'GET /api/v1/teacher/classes/c1/assignments': () => jsonResponse([work]),
+      'PUT /api/v1/teacher/classes/c1/assignments/a1': () => jsonResponse({ code: 'DUE_IN_PAST', message: 'Hạn nộp phải ở sau thời điểm hiện tại.' }, 400),
+    });
+    renderRoute('/teacher/classes/c1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa bài tập' }));
+    await userEvent.clear(screen.getByLabelText('Tên bài tập'));
+    await userEvent.type(screen.getByLabelText('Tên bài tập'), 'Đổi tên khi hạn đã qua');
+    await userEvent.type(screen.getByLabelText('Hạn nộp'), '2020-01-02T08:30');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Hạn nộp phải ở sau thời điểm hiện tại.');
+    expect(screen.getByRole('button', { name: 'Đóng form sửa' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên bài tập')).toHaveValue('Đổi tên khi hạn đã qua');
+    expect(screen.getByLabelText('Hạn nộp')).toHaveValue('2020-01-02T08:30');
+  });
+
+  // T1-AC12: the note about existing submissions is shown only when there are some.
+  it.each([
+    { submissionCount: 1, shown: true },
+    { submissionCount: 0, shown: false },
+  ])('shows the submission note in the edit form only when submissionCount is $submissionCount', async ({ submissionCount, shown }) => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+      'GET /api/v1/teacher/classes/c1/assignments': () => jsonResponse([{ ...work, submissionCount }]),
+    });
+    renderRoute('/teacher/classes/c1');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa bài tập' }));
+    const note = screen.queryByText(/Đã có 1 bài nộp\. Các bài này được giữ nguyên/);
+    if (shown) {
+      expect(note).toBeInTheDocument();
+    } else {
+      expect(note).not.toBeInTheDocument();
+      expect(screen.queryByText(/Đã có \d+ bài nộp/)).not.toBeInTheDocument();
+    }
   });
 });

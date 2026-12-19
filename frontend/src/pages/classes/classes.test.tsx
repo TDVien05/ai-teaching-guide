@@ -122,4 +122,62 @@ describe('classes', () => {
     const join = calls.find((call) => call.url.endsWith('/classes/join'));
     expect(join?.init.body).toBe(JSON.stringify({ code: 'abcd2345', password: 'ca-dao-2026' }));
   });
+
+  // T2-AC10: Đổi tên opens the drawer with the current name; saving sends the trimmed name, shows the success message
+  // and the reloaded card heading.
+  it('renames a class from the drawer', async () => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    let classes = [classroom];
+    const { calls } = mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse(classes),
+      'PUT /api/v1/teacher/classes/c1/name': () => {
+        classes = [{ ...classroom, name: 'Ngữ văn 7B' }];
+        return jsonResponse(null, 204);
+      },
+    });
+    renderRoute('/teacher/classes');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Đổi tên' }));
+    const input = screen.getByLabelText('Tên lớp mới');
+    expect(input).toHaveValue('Ngữ văn 7A');
+    await userEvent.clear(input);
+    await userEvent.type(input, '  Ngữ văn 7B  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu tên lớp' }));
+
+    expect(await screen.findByText('Đã đổi tên lớp.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ngữ văn 7B' })).toBeInTheDocument();
+    const rename = calls.find((call) => call.init.method === 'PUT');
+    expect(rename?.url).toBe('/api/v1/teacher/classes/c1/name');
+    expect(rename?.init.body).toBe(JSON.stringify({ name: 'Ngữ văn 7B' }));
+  });
+
+  // T2-AC11: Lưu tên lớp is disabled for a blank or unchanged name. On 404 the drawer stays open with the typed name and
+  // the message in an alert.
+  it('keeps the rename drawer open with the typed name when the class is gone', async () => {
+    document.cookie = 'XSRF-TOKEN=t; path=/';
+    mockFetch({
+      'GET /api/v1/me': () => jsonResponse(teacher),
+      'GET /api/v1/teacher/classes': () => jsonResponse([classroom]),
+      'PUT /api/v1/teacher/classes/c1/name': () => jsonResponse({ code: 'NOT_FOUND', message: 'Không tìm thấy lớp.' }, 404),
+    });
+    renderRoute('/teacher/classes');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Đổi tên' }));
+    const save = screen.getByRole('button', { name: 'Lưu tên lớp' });
+    expect(save).toBeDisabled();
+    const input = screen.getByLabelText('Tên lớp mới');
+    await userEvent.clear(input);
+    expect(save).toBeDisabled();
+    await userEvent.type(input, '   ');
+    expect(save).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Lớp đã xóa');
+    expect(save).toBeEnabled();
+    await userEvent.click(save);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không tìm thấy lớp.');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tên lớp mới')).toHaveValue('Lớp đã xóa');
+  });
 });

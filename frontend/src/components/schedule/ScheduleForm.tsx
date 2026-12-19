@@ -4,7 +4,7 @@ import { useAddSession } from '../../features/schedule/api';
 import { errorMessage } from '../../lib/api/client';
 import { cn } from '../../lib/utils';
 import { Alert, Button, Card, TextField } from '../ui';
-import { occursBetween, weekdayOf, WEEKDAYS } from './weekdays';
+import { checkSession, weekdayOf, WEEKDAYS } from './weekdays';
 
 /**
  * Adds sessions to a class. By default one session on one date. "Lặp lại hằng tuần" turns it into a weekly series from
@@ -40,15 +40,7 @@ export function ScheduleForm({ classId }: { classId: string }) {
     setDays((current) => (current.includes(value) ? current.filter((day) => day !== value) : [...current, value].sort()));
   }
 
-  function check(): string {
-    if (endTime <= startTime) return 'Giờ kết thúc phải sau giờ bắt đầu.';
-    if (!repeat) return '';
-    if (days.length === 0) return 'Thầy/cô hãy chọn ít nhất một thứ trong tuần.';
-    if (until < date) return 'Ngày kết thúc phải sau hoặc trùng ngày bắt đầu.';
-    const missing = days.find((day) => !occursBetween(day, date, until));
-    if (missing) return `Khoảng ngày này không có buổi nào vào ${WEEKDAYS[missing - 1].name.toLowerCase()}.`;
-    return '';
-  }
+  const check = () => checkSession(startTime, endTime, repeat ? { days, from: date, to: until } : undefined);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();

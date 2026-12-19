@@ -2,6 +2,7 @@ package com.aistudyguide.controller.classroom;
 
 import com.aistudyguide.dto.request.ChangeClassPasswordRequest;
 import com.aistudyguide.dto.request.CreateClassRequest;
+import com.aistudyguide.dto.request.RenameClassRequest;
 import com.aistudyguide.dto.response.ClassMemberResponse;
 import com.aistudyguide.dto.response.TeacherClassResponse;
 import com.aistudyguide.security.AppUserPrincipal;
@@ -47,6 +48,13 @@ public class TeacherClassController {
     public List<ClassMemberResponse> members(@AuthenticationPrincipal AppUserPrincipal principal,
                                              @PathVariable UUID id) {
         return classes.members(principal.getId(), id);
+    }
+
+    @PutMapping("/{id}/name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rename(@AuthenticationPrincipal AppUserPrincipal principal, @PathVariable UUID id,
+                       @Valid @RequestBody RenameClassRequest request) {
+        classes.rename(principal.getId(), id, request.name());
     }
 
     @PutMapping("/{id}/password")

@@ -11,6 +11,7 @@ import com.aistudyguide.repo.classwork.ClassAssignmentRepository;
 import com.aistudyguide.repo.classwork.ClassSubmissionRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,6 +62,18 @@ public class TeacherClassworkService {
     @Transactional(readOnly = true)
     public List<SubmissionStatusResponse> status(UUID teacherId, UUID classId, UUID assignmentId) {
         return submissions.findStatus(classId, owned(teacherId, classId, assignmentId).getId());
+    }
+
+    /** Full replacement. An unchanged deadline is accepted even if it has passed; a changed one must be in the future. */
+    @Transactional
+    public void update(UUID teacherId, UUID classId, UUID assignmentId, CreateClassworkRequest request) {
+        ClassAssignment work = owned(teacherId, classId, assignmentId);
+        boolean deadlineChanged = !Objects.equals(request.dueAt(), work.getDueAt());
+        if (deadlineChanged && request.dueAt() != null && !request.dueAt().isAfter(Instant.now())) {
+            throw ApiException.badRequest("DUE_IN_PAST", "Hạn nộp phải ở sau thời điểm hiện tại.");
+        }
+        work.update(request.title().trim(), request.content().strip(), request.dueAt());
+        log.info("Classwork updated: hasDeadline={}, deadlineChanged={}", request.dueAt() != null, deadlineChanged);
     }
 
     /** Submissions go with it (database cascade). */
