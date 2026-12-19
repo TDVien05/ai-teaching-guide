@@ -19,11 +19,25 @@ export function useUpdateStepProgress(assignmentId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ stepId, status }: { stepId: string; status: StepStatus }) =>
-      api<{ stepId: string; status: StepStatus }>(`/steps/${encodeURIComponent(stepId)}/progress`, {
+      api<{ stepId: string; status: StepStatus; completedAt: string | null }>(`/steps/${encodeURIComponent(stepId)}/progress`, {
         method: 'PATCH',
         body: { status },
       }),
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      // Show the saved status even if the reload below fails.
+      qc.setQueryData<AssignmentDetail>(assignmentKeys.detail(assignmentId), (old) =>
+        old?.roadmap
+          ? {
+              ...old,
+              roadmap: {
+                ...old.roadmap,
+                steps: old.roadmap.steps.map((s) =>
+                  s.id === saved.stepId ? { ...s, status: saved.status, completedAt: saved.completedAt } : s,
+                ),
+              },
+            }
+          : old,
+      );
       qc.invalidateQueries({ queryKey: assignmentKeys.detail(assignmentId) });
       qc.invalidateQueries({ queryKey: assignmentKeys.all });
       qc.invalidateQueries({ queryKey: ['statistics'] });

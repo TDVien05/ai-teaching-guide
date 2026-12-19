@@ -5,9 +5,10 @@ import { QueryError } from '../../components/common/QueryError';
 import { ProgressBar } from '../../components/motion/ProgressBar';
 import { Reveal } from '../../components/motion/Reveal';
 import { AssignmentStatusBadge, StepStatusBadge } from '../../components/common/StatusBadges';
-import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader } from '../../components/ui';
+import { Alert, Button, Card, EmptyState, LoadingBlock, PageHeader, buttonVariants } from '../../components/ui';
 import { useAssignment, useDeleteAssignment } from '../../features/assignments/api';
 import { useCreateRoadmap } from '../../features/roadmaps/api';
+import { nextStep } from '../../features/roadmaps/nextStep';
 import { ApiError, errorMessage } from '../../lib/api/client';
 import { SUBJECT } from '../../lib/constants';
 import { formatDate } from '../../lib/format';
@@ -24,6 +25,8 @@ export function RoadmapPage() {
   if (assignment.isError) return <QueryError error={assignment.error} onRetry={() => assignment.refetch()} />;
   const a = assignment.data;
   const roadmap = a.roadmap;
+  const next = roadmap ? nextStep(roadmap.steps) : undefined;
+  const hinted = roadmap?.steps.filter((s) => s.hintsRequested > 0) ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -62,6 +65,33 @@ export function RoadmapPage() {
             done={roadmap.steps.filter((s) => s.status === 'COMPLETED_BY_STUDENT').length}
             total={roadmap.steps.length}
           />
+          <p className="mt-2 text-xs text-gray-600">
+            “Em đã hoàn thành” là do em tự đánh dấu, không phải AI chấm đúng/sai.
+          </p>
+          {next ? (
+            <Link
+              to={`/assignments/${a.id}/steps/${next.id}`}
+              state={{ focusHeading: true }}
+              className={buttonVariants({ variant: 'ghost', className: 'mt-3 w-full text-left sm:w-auto' })}
+            >
+              Đến bước {next.order}: {next.title}
+            </Link>
+          ) : (
+            roadmap.steps.length > 0 && (
+              <div className="mt-4">
+                <h2 className="text-lg font-semibold">Nhìn lại bài làm</h2>
+                {hinted.length > 0 && (
+                  <p className="mt-1 text-sm text-gray-700">
+                    Em đã nhận {hinted.reduce((sum, s) => sum + s.hintsRequested, 0)} gợi ý:{' '}
+                    {hinted.map((s) => `Bước ${s.order} (${s.hintsRequested} gợi ý)`).join(', ')}.
+                  </p>
+                )}
+                <p className="mt-1 text-sm text-gray-700">
+                  Em đọc lại cả bài một lượt, so với mục tiêu ở trên và câu “Tự kiểm tra” ở từng bước nhé. Muốn sửa bước nào, em cứ mở lại bước đó.
+                </p>
+              </div>
+            )
+          )}
           <h2 className="mt-6 text-lg font-semibold">Các bước em sẽ làm</h2>
           <ol className="mt-3 flex flex-col gap-3">
             {roadmap.steps.map((s, index) => (
@@ -92,9 +122,6 @@ export function RoadmapPage() {
               </li>
             ))}
           </ol>
-          <p className="mt-4 text-xs text-gray-500">
-            “Em đã hoàn thành” là do em tự đánh dấu, không phải AI chấm đúng/sai.
-          </p>
         </Card>
       ) : (
         a.status !== 'DRAFT' && (

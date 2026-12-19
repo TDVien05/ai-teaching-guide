@@ -3,10 +3,12 @@ package com.aistudyguide.services.tutoring;
 import com.aistudyguide.common.event.JobEventHub;
 import com.aistudyguide.entity.assignment.Assignment;
 import com.aistudyguide.entity.llm.LlmUsage;
+import com.aistudyguide.entity.progress.StepProgress;
 import com.aistudyguide.entity.roadmap.Roadmap;
 import com.aistudyguide.entity.roadmap.RoadmapStep;
 import com.aistudyguide.entity.tutoring.Message;
 import com.aistudyguide.repo.assignment.AssignmentRepository;
+import com.aistudyguide.repo.progress.StepProgressRepository;
 import com.aistudyguide.repo.roadmap.RoadmapRepository;
 import com.aistudyguide.repo.roadmap.RoadmapStepRepository;
 import com.aistudyguide.repo.tutoring.ConversationRepository;
@@ -26,6 +28,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Component
 public class StepChatWorker {
@@ -35,6 +38,11 @@ public class StepChatWorker {
     private static final Pattern PRIVATE_PREFIX = Pattern.compile("(?is)^\\s*(?:thinking process|chain of thought|private reasoning|internal analysis|analysis|reasoning)\\s*:");
     private static final Pattern PRIVATE_LABEL = Pattern.compile("(?is)\\b(?:thinking process|chain of thought|private reasoning|internal analysis)\\s*:");
     private static final Pattern REASONING_HEADING = Pattern.compile("(?im)^\\s*(?:\\d+\\.\\s*)?(?:analyze the request|determine the next step|drafting the response)\\s*:");
+    private static final String[] HINT_LEVELS = {
+            "Đây là gợi ý mức 1/3. Giúp em hiểu đề đang hỏi gì và nhớ lại loại kiến thức cần dùng, bằng một câu hỏi gợi mở. Chưa nêu các thao tác làm bài.",
+            "Đây là gợi ý mức 2/3. Chỉ ra hướng làm: nên đọc lại phần nào, để ý loại dấu hiệu nào, hoặc một khung ý chung còn để trống cho em điền.",
+            "Đây là gợi ý mức 3/3. Nêu một hoặc hai thao tác cụ thể em làm được ngay, như gạch chân, liệt kê, đối chiếu hoặc tự đặt câu hỏi; em tự làm và tự rút ra kết luận. Nếu trước đó đã có gợi ý mức 3, hãy chọn thao tác khác."};
+    private static final String HINT_COMMON = " Mức cao hơn chỉ rõ hơn về cách làm, không tiến gần hơn tới đáp án. Không nêu kết quả, không gọi tên điều đề yêu cầu em tự tìm, không viết câu văn, đoạn văn hay dàn ý đã điền sẵn để em chép. Viết ngắn gọn, không nhắc đến số mức trong câu trả lời.";
     private final RoadmapStepRepository steps;
     private final RoadmapRepository roadmaps;
     private final AssignmentRepository assignments;
@@ -44,10 +52,13 @@ public class StepChatWorker {
     private final JobEventHub events;
     private final Executor executor;
     private final ChatContextService context;
+    private final StepProgressRepository progress;
+    private final TransactionTemplate tx;
 
     public StepChatWorker(RoadmapStepRepository steps, RoadmapRepository roadmaps, AssignmentRepository assignments,
                           ConversationRepository conversations, MessageRepository messages, OpenRouterChatClient chat,
                           JobEventHub events, ChatContextService context,
+                          StepProgressRepository progress, TransactionTemplate tx,
                           @Qualifier("chatExecutor") Executor executor) {
         this.steps = steps;
         this.roadmaps = roadmaps;
@@ -57,6 +68,8 @@ public class StepChatWorker {
         this.chat = chat;
         this.events = events;
         this.context = context;
+        this.progress = progress;
+        this.tx = tx;
         this.executor = executor;
     }
 
@@ -95,7 +108,9 @@ public class StepChatWorker {
                 thread.add(Map.of("role", prior.getSender() == Message.Sender.STUDENT ? "user" : "assistant",
                         "content", prior.getBody()));
             }
-            if (requestHint) thread.add(Map.of("role", "system", "content", "Hãy đưa thêm một gợi ý ngắn về phương pháp, chưa tiết lộ kết quả."));
+            int level = progress.findByUserIdAndStepId(userId, stepId).map(StepProgress::getHintLevel).orElse(0);
+            level = Math.min(level + 1, 3);
+            if (requestHint) thread.add(Map.of("role", "system", "content", HINT_LEVELS[level - 1] + HINT_COMMON));
             Optional<String> reference = context.forStep(userId, assignment, step, prompt);
             reference.ifPresent(block -> thread.add(Map.of("role", "user", "content", block)));
             thread.add(Map.of("role", "user", "content", prompt));
@@ -107,12 +122,18 @@ public class StepChatWorker {
                     new AnswerLeakCheck.Context(studentMessages, assignment.getConfirmedPromptText(), shown, questions));
             if (answer.isBlank()) throw new IllegalStateException("No student-facing answer");
             if (answer.length() > 4000) answer = answer.substring(0, 4000);
-            messages.saveAndFlush(new Message(conversationId, Message.Sender.TUTOR, answer,
-                    requestHint ? Message.FeedbackType.HINT : Message.FeedbackType.FEEDBACK, requestHint ? 1 : null));
+            String reply = answer;
+            int hintLevel = level;
+            // The reply and the hint count are saved together: a hint only counts once the student got it.
+            tx.executeWithoutResult(status -> {
+                messages.saveAndFlush(new Message(conversationId, Message.Sender.TUTOR, reply,
+                        requestHint ? Message.FeedbackType.HINT : Message.FeedbackType.FEEDBACK, requestHint ? hintLevel : null));
+                if (requestHint) progress.recordHint(userId, stepId, hintLevel);
+            });
             events.publish(userId, "job", Map.of("type", "STEP_CHAT", "jobId", jobId, "stepId", stepId,
                     "conversationId", conversationId, "status", "SUCCEEDED", "createdAt", Instant.now().toString()));
-            log.info("Step chat job succeeded: jobId={} durationMs={} answerChars={}", jobId,
-                    (System.nanoTime() - started) / 1_000_000, answer.length());
+            log.info("Step chat job succeeded: jobId={} hintLevel={} durationMs={} answerChars={}", jobId,
+                    requestHint ? hintLevel : null, (System.nanoTime() - started) / 1_000_000, answer.length());
         } catch (Exception e) {
             log.warn("Step chat job failed: jobId={} error={} durationMs={}", jobId, e.getClass().getSimpleName(),
                     (System.nanoTime() - started) / 1_000_000);

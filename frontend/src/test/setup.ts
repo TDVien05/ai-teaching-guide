@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach, beforeEach, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, vi } from 'vitest';
 
 // React Router creates a Request when navigating. Node's undici Request rejects
 // jsdom's AbortSignal, so provide the small Request surface used by memory-router
@@ -61,6 +61,14 @@ Object.assign(HTMLDialogElement.prototype, {
 
 // jsdom has no canvas; the WebGL specular buttons simply stay unlit in tests.
 HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
+
+// ScrollTrigger polls with setInterval; a tick after jsdom is closed throws "requestAnimationFrame is not defined".
+// Imported here and not at the top, because GSAP needs the matchMedia stub above.
+afterAll(async () => {
+  const { gsap } = await import('gsap');
+  // Only set in test files whose components registered the plugin.
+  (gsap.core as unknown as { globals(): { ScrollTrigger?: { disable(): void } } }).globals().ScrollTrigger?.disable();
+});
 
 afterEach(() => {
   cleanup();
