@@ -246,8 +246,8 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` 
 | Typed assignments: create (idempotency), list, detail, confirm prompt, delete | ✅ |
 | **Admin workspace**: seeded admin account, role-based access, PDF document upload/list/delete (storage only) | ✅ |
 | **Tutor chat context**: the student's own passages sent with chat messages | ✅ tested with a fake provider, **not** with a real model |
-| **Teacher classes**: seeded teacher account, create class, join with code and password, member list, leave, remove member, change password, delete class | ✅ |
-| **Classwork**: hand out, submit before the deadline, read submissions | ✅ AI image reading checked once with a real model, on a printed sample without diacritics |
+| **Teacher classes**: seeded teacher account, create class, join with code and password, member list, leave, remove member, rename class, change password, delete class | ✅ |
+| **Classwork**: hand out, edit text and deadline, submit before the deadline, read submissions | ✅ AI image reading checked once with a real model, on a printed sample without diacritics |
 | Marking matrix and AI auto grading | ⏳ interface only |
 | Further lecturer features (progress) | ⏳ not started |
 | **Image/PDF upload**: magic bytes, active content blocking, size/page/dimension limits, private storage, background processing | ✅ |
@@ -285,4 +285,4 @@ Suggested next step: `services/roadmap/RoadmapGenerator` uses `OpenRouterChatCli
 - [docs/llm-evaluation.md](docs/llm-evaluation.md): choosing the main and embedding models, release gate.
 - [docs/deploy-vercel-railway.md](docs/deploy-vercel-railway.md): deploying the frontend to Vercel and the backend to Railway.
 - [tests/ai-safety-cases/README.md](tests/ai-safety-cases/README.md): AI test cases.
-- [CLAUDE.md](CLAUDE.md): guidance for coding agents working on this repo.
+- [AGENTS.md](AGENTS.md): guidance for coding agents working on this repo ([CLAUDE.md](CLAUDE.md) only imports it).

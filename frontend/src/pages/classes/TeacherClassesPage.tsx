@@ -10,6 +10,7 @@ import {
   useCreateClass,
   useDeleteClass,
   useRemoveMember,
+  useRenameClass,
   useTeacherClasses,
 } from '../../features/classes/api';
 import { errorMessage } from '../../lib/api/client';
@@ -17,6 +18,7 @@ import type { TeacherClass } from '../../lib/api/types';
 import { fold, formatDate } from '../../lib/format';
 
 const MIN_PASSWORD_CHARS = 6;
+const PANEL_TITLES = { members: 'Danh sách học sinh', name: 'Đổi tên lớp', password: 'Đổi mật khẩu' } as const;
 
 function CreateClassForm({ classIds }: { classIds: string[] }) {
   const create = useCreateClass();
@@ -92,6 +94,36 @@ function Members({ classId }: { classId: string }) {
   );
 }
 
+function RenameClassForm({ classroom }: { classroom: TeacherClass }) {
+  const rename = useRenameClass(classroom.id);
+  const [name, setName] = useState(classroom.name);
+  const trimmed = name.trim();
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    rename.mutate(trimmed);
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
+      <TextField
+        label="Tên lớp mới"
+        hint="Nếu đã liên kết Google Calendar, các buổi đã đồng bộ sẽ được tạo lại với tên mới. Buổi nào chưa được thì bấm “Đồng bộ lại” ở trang Lịch dạy."
+        value={name}
+        maxLength={100}
+        onChange={(e) => setName(e.target.value)}
+      />
+      {rename.isError && <Alert tone="error">{errorMessage(rename.error)}</Alert>}
+      {rename.isSuccess && <Alert tone="success">Đã đổi tên lớp.</Alert>}
+      <div>
+        <Button type="submit" loading={rename.isPending} disabled={!trimmed || trimmed === classroom.name}>
+          Lưu tên lớp
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function ChangePasswordForm({ classId }: { classId: string }) {
   const change = useChangeClassPassword(classId);
   const [password, setPassword] = useState('');
@@ -124,7 +156,7 @@ function ChangePasswordForm({ classId }: { classId: string }) {
 }
 
 function ClassCard({ classroom }: { classroom: TeacherClass }) {
-  const [panel, setPanel] = useState<'members' | 'password' | null>(null);
+  const [panel, setPanel] = useState<'members' | 'name' | 'password' | null>(null);
   const remove = useDeleteClass();
 
   function onDelete() {
@@ -153,6 +185,9 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
             <Button variant="secondary" aria-haspopup="dialog" onClick={() => setPanel('members')}>
               Xem danh sách
             </Button>
+            <Button variant="secondary" aria-haspopup="dialog" onClick={() => setPanel('name')}>
+              Đổi tên
+            </Button>
             <Button variant="secondary" aria-haspopup="dialog" onClick={() => setPanel('password')}>
               Đổi mật khẩu
             </Button>
@@ -164,8 +199,10 @@ function ClassCard({ classroom }: { classroom: TeacherClass }) {
         {remove.isError && <Alert tone="error">{errorMessage(remove.error)}</Alert>}
       </Card>
       {panel && (
-        <Drawer title={`${panel === 'members' ? 'Danh sách học sinh' : 'Đổi mật khẩu'} · ${classroom.name}`} onClose={() => setPanel(null)}>
-          {panel === 'members' ? <Members classId={classroom.id} /> : <ChangePasswordForm classId={classroom.id} />}
+        <Drawer title={`${PANEL_TITLES[panel]} · ${classroom.name}`} onClose={() => setPanel(null)}>
+          {panel === 'members' && <Members classId={classroom.id} />}
+          {panel === 'name' && <RenameClassForm classroom={classroom} />}
+          {panel === 'password' && <ChangePasswordForm classId={classroom.id} />}
         </Drawer>
       )}
     </li>

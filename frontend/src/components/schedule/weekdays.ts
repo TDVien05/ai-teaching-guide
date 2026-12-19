@@ -26,3 +26,17 @@ export function occursBetween(weekday: number, from: string, to: string): boolea
   }
   return false;
 }
+
+/** "HH:mm:ss" from the API to the "HH:mm" that time inputs and requests use. */
+export const hhmm = (time: string) => time.slice(0, 5);
+
+/** The message for an invalid session, or ''. Pass `weekly` for a series: its weekdays and date range are checked too. */
+export function checkSession(startTime: string, endTime: string, weekly?: { days: number[]; from: string; to: string }): string {
+  if (endTime <= startTime) return 'Giờ kết thúc phải sau giờ bắt đầu.';
+  if (!weekly) return '';
+  if (weekly.days.length === 0) return 'Thầy/cô hãy chọn ít nhất một thứ trong tuần.';
+  if (weekly.to < weekly.from) return 'Ngày kết thúc phải sau hoặc trùng ngày bắt đầu.';
+  const missing = weekly.days.find((day) => !occursBetween(day, weekly.from, weekly.to));
+  if (missing) return `Khoảng ngày này không có buổi nào vào ${WEEKDAYS[missing - 1].name.toLowerCase()}.`;
+  return '';
+}

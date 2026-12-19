@@ -9,8 +9,13 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
-/** One weekly session of a class. Times are wall-clock times in the app's timezone. */
+/**
+ * One weekly session of a class. Times are wall-clock times in the app's timezone. They are bound as LOCAL_TIME because
+ * hibernate.jdbc.time_zone would otherwise shift them by the offset of the JVM's timezone.
+ */
 @Entity
 @Table(name = "class_schedules")
 public class ClassSchedule {
@@ -26,9 +31,11 @@ public class ClassSchedule {
     @Column(nullable = false)
     private short weekday;
 
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     @Column(name = "start_time", nullable = false)
     private LocalTime startTime;
 
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
 

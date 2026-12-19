@@ -170,6 +170,73 @@ class ClassroomIT extends IntegrationTestBase {
         join(newcomer, code, "tuc-ngu-2026").andExpect(status().isBadRequest());
     }
 
+    // T2-AC1: the trimmed name is saved and seen by the teacher and by a member; join code and member count are unchanged.
+    @Test
+    void renamingTrimsTheNameAndKeepsTheJoinCodeAndMembers() throws Exception {
+        MockHttpSession teacher = teacherSession();
+        JsonNode created = createClass(teacher, "Ngữ văn 7A");
+        String id = created.get("id").asText();
+        String code = created.get("joinCode").asText();
+        MockHttpSession member = registerAndLogin(uniqueUsername("hs"));
+        join(member, code, CLASS_PASSWORD).andExpect(status().isOk());
+
+        rename(teacher, id, "  Ngữ văn 7B  ").andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/v1/teacher/classes").session(teacher))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Ngữ văn 7B"))
+                .andExpect(jsonPath("$[0].joinCode").value(code))
+                .andExpect(jsonPath("$[0].memberCount").value(1));
+        mvc.perform(get("/api/v1/classes").session(member))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Ngữ văn 7B"));
+    }
+
+    // T2-AC2: a blank name or one of 101 characters gives VALIDATION_ERROR; 100 characters is accepted. A refused name
+    // changes nothing.
+    @Test
+    void renamingNeedsANameOfAtMost100Characters() throws Exception {
+        MockHttpSession teacher = teacherSession();
+        String id = createClass(teacher, "Ngữ văn 7A").get("id").asText();
+
+        rename(teacher, id, "").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        rename(teacher, id, "   ").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        String tooLong = "Lớp " + "9".repeat(97);
+        assertThat(tooLong).hasSize(101);
+        rename(teacher, id, tooLong).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/v1/teacher/classes").session(teacher)).andExpect(jsonPath("$[0].name").value("Ngữ văn 7A"));
+
+        String longest = "Lớp " + "9".repeat(96);
+        assertThat(longest).hasSize(100);
+        rename(teacher, id, longest).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/teacher/classes").session(teacher)).andExpect(jsonPath("$[0].name").value(longest));
+    }
+
+    // T2-AC3: another teacher gets 404; a student and an admin get 403; the name is unchanged.
+    @Test
+    void onlyTheOwningTeacherCanRename() throws Exception {
+        MockHttpSession teacher = teacherSession();
+        String id = createClass(teacher, "Ngữ văn 7A").get("id").asText();
+
+        rename(teacherSession(), id, "Lớp của người khác").andExpect(status().isNotFound());
+        rename(registerAndLogin(uniqueUsername("hs")), id, "Học sinh đổi tên").andExpect(status().isForbidden());
+        rename(adminSession(), id, "Quản trị đổi tên").andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/teacher/classes").session(teacher)).andExpect(jsonPath("$[0].name").value("Ngữ văn 7A"));
+    }
+
+    private ResultActions rename(MockHttpSession session, String classId, String name) throws Exception {
+        return mvc.perform(put("/api/v1/teacher/classes/" + classId + "/name").with(csrf()).session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("name", name))));
+    }
+
+    private MockHttpSession adminSession() throws Exception {
+        String username = uniqueUsername("admin");
+        new AdminSeeder(users, passwordEncoder, new AdminSeedProperties(username, PASSWORD)).run(null);
+        return login(username);
+    }
+
     private String memberId(MockHttpSession teacher, String classId) throws Exception {
         return body(mvc.perform(get("/api/v1/teacher/classes/" + classId + "/members").session(teacher))
                 .andExpect(status().isOk()).andReturn()).get(0).get("id").asText();

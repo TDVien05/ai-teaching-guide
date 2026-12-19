@@ -105,6 +105,40 @@ public class TeacherScheduleService {
         removeFromGoogle(teacherId, schedules.findByClassIdOrderByWeekdayAscStartTimeAsc(classId));
     }
 
+    /**
+     * After a rename: recreates the events of the synced sessions of this class only, with the new name. If Google cannot
+     * be reached, the sessions become "not synced" (the next sync creates them); if the account is no longer linked, the
+     * event ids are kept so a later relink creates no duplicates.
+     */
+    public void recreateEvents(UUID teacherId, Classroom classroom) {
+        List<ClassSchedule> synced = schedules.findByClassIdOrderByWeekdayAscStartTimeAsc(classroom.getId()).stream()
+                .filter(s -> s.getGoogleEventId() != null).toList();
+        if (synced.isEmpty()) return;
+        var calendar = google.open(teacherId);
+        if (calendar.isEmpty()) {
+            if (google.isLinked(teacherId)) {
+                synced.forEach(s -> s.setGoogleEventId(null));
+                schedules.saveAll(synced);
+            }
+            return;
+        }
+        int failed = 0;
+        for (ClassSchedule schedule : synced) {
+            String oldEvent = schedule.getGoogleEventId();
+            schedule.setGoogleEventId(null);
+            schedules.save(schedule);
+            calendar.get().remove(oldEvent);
+            String eventId = calendar.get().create(classroom.getName(), schedule);
+            if (eventId == null) {
+                failed++;
+            } else {
+                schedule.setGoogleEventId(eventId);
+                schedules.save(schedule);
+            }
+        }
+        log.info("Class events recreated: total={} failed={}", synced.size(), failed);
+    }
+
     private void removeFromGoogle(UUID teacherId, List<ClassSchedule> rows) {
         List<String> events = rows.stream().map(ClassSchedule::getGoogleEventId).filter(id -> id != null).toList();
         if (events.isEmpty()) return;

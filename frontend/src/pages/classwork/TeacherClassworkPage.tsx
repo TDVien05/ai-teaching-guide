@@ -11,20 +11,33 @@ import { errorMessage } from '../../lib/api/client';
 import type { TeacherClasswork } from '../../lib/api/types';
 import { formatDateTime } from '../../lib/format';
 
-function CreateForm({ classId, onDone }: { classId: string; onDone?: () => void }) {
+/** The inverse of `new Date(local).toISOString()`: an instant as the picker's local `YYYY-MM-DDTHH:mm`. */
+function toLocalInput(iso: string) {
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Creates work, or edits `work` when given. */
+function CreateForm({ classId, work, onDone }: { classId: string; work?: TeacherClasswork; onDone?: () => void }) {
   const create = useCreateClasswork(classId);
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [due, setDue] = useState('');
+  const [title, setTitle] = useState(work?.title ?? '');
+  const [content, setContent] = useState(work?.content ?? '');
+  const initialDue = work?.dueAt ? toLocalInput(work.dueAt) : '';
+  const [due, setDue] = useState(initialDue);
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     // The picker gives local time; the server stores an instant.
-    create.mutate({ title: title.trim(), content, dueAt: due ? new Date(due).toISOString() : undefined }, {
+    // An untouched deadline is sent as stored: the field has no seconds, so rebuilding it would count as a change.
+    const dueAt = due === initialDue ? (work?.dueAt ?? undefined) : due ? new Date(due).toISOString() : undefined;
+    create.mutate({ id: work?.id, title: title.trim(), content, dueAt }, {
       onSuccess: () => {
-        setTitle('');
-        setContent('');
-        setDue('');
+        if (!work) {
+          setTitle('');
+          setContent('');
+          setDue('');
+        }
         onDone?.();
       },
     });
@@ -36,10 +49,13 @@ function CreateForm({ classId, onDone }: { classId: string; onDone?: () => void 
       <DraftImport onText={(text) => setContent((current) => (current.trim() ? `${current.trimEnd()}\n\n${text}` : text))} />
       <TextArea label="Đề bài" rows={8} value={content} maxLength={20000} onChange={(e) => setContent(e.target.value)} />
       <TextField label="Hạn nộp" type="datetime-local" hint="Để trống nếu không giới hạn." value={due} onChange={(e) => setDue(e.target.value)} />
+      {work && work.submissionCount > 0 && (
+        <Alert tone="info">Đã có {work.submissionCount} bài nộp. Các bài này được giữ nguyên; học sinh không nhận thông báo khi bài tập thay đổi.</Alert>
+      )}
       {create.isError && <Alert tone="error">{errorMessage(create.error)}</Alert>}
       <div>
         <Button type="submit" loading={create.isPending} disabled={!title.trim() || !content.trim()}>
-          Giao bài
+          {work ? 'Lưu thay đổi' : 'Giao bài'}
         </Button>
       </div>
     </form>
@@ -58,6 +74,7 @@ function dueState(dueAt: string | null | undefined): DueState {
 function WorkCard({ classId, work }: { classId: string; work: TeacherClasswork }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [editing, setEditing] = useState(false);
   const remove = useDeleteClasswork(classId);
   const due = dueState(work.dueAt);
   const long = work.content.length > 280 || work.content.split('\n').length > 4;
@@ -86,6 +103,9 @@ function WorkCard({ classId, work }: { classId: string; work: TeacherClasswork }
           <Button variant="secondary" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
             {open ? 'Ẩn tình trạng nộp bài' : `Tình trạng nộp bài (${work.submissionCount} đã nộp)`}
           </Button>
+          <Button variant="secondary" aria-expanded={editing} onClick={() => setEditing((value) => !value)}>
+            {editing ? 'Đóng form sửa' : 'Sửa bài tập'}
+          </Button>
           <Button
             variant="ghost"
             className="ml-auto text-rose-700"
@@ -97,6 +117,7 @@ function WorkCard({ classId, work }: { classId: string; work: TeacherClasswork }
             Xóa bài tập
           </Button>
         </div>
+        {editing && <CreateForm classId={classId} work={work} onDone={() => setEditing(false)} />}
         {remove.isError && <Alert tone="error">{errorMessage(remove.error)}</Alert>}
         {open && <SubmissionStatusTable classId={classId} assignmentId={work.id} dueAt={work.dueAt ?? null} />}
         <GradingPlaceholder title={work.title} />

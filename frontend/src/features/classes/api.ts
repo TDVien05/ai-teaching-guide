@@ -25,6 +25,15 @@ export function useCreateClass() {
   });
 }
 
+export function useRenameClass(classId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string) => api<void>(`/teacher/classes/${classId}/name`, { method: 'PUT', body: { name } }),
+    // By prefix this also refreshes the schedule.
+    onSuccess: () => qc.invalidateQueries({ queryKey: teacherClassesKey }),
+  });
+}
+
 export function useChangeClassPassword(classId: string) {
   return useMutation({
     mutationFn: (joinPassword: string) =>
