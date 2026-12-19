@@ -5,8 +5,11 @@ Only this section holds current state; the teacher section below is history. `J`
 
 ## Student state
 
-- **Student session 1/3: IN_PROGRESS** (audit done).
-- **Next:** the full end-of-session checks.
+- **Student session 1/3: DONE** (audit, S1, S2, S3).
+- Student session 2/3: not started. Student session 3/3: not started.
+- **Next:** open session 2 with S4 (search page), then S12 and S11, which have the same priority; verify S11 on the code before specifying it.
+- **Last full check (2026-12-19, end of session 1):** `./mvnw verify` exit 0 (42 unit, 1 skipped; 99 integration); frontend typecheck, test (91 passed) and build exit 0; 3 services healthy; `BASE_URL=http://localhost:8081 sh infra/scripts/smoke.sh` exit 0.
+- **Not checked:** the manual browser checks of S2 and S3 (360px, Lenis scrolling, dark mode, iOS Safari, a screen reader), and the hint texts with a real model.
 - **Baseline before any change:** frontend typecheck passed, 49 tests passed; backend `./mvnw verify` exit 0 (83 integration tests).
 
 ## Student journey audit
@@ -307,6 +310,8 @@ Only this section holds current state; the teacher section below is history. `J`
 - **Found by the end-of-session checks, fixed.**
   - `npm test` exited 1 at random although every test passed: ScrollTrigger's 250 ms timer ran after jsdom was closed (teacher item T7). `F/test/setup.ts` now stops it after each file; 6 runs in a row exited 0.
   - `smoke.sh` still expected `503` for roadmap generation and confirmed a mathematics prompt. With AI configured it now confirms a Literature prompt and expects a real roadmap, so each run makes one paid call; without AI it still expects `503 LLM_NOT_CONFIGURED`.
+
+**Student session 1/3: DONE**
 
 ---
 
