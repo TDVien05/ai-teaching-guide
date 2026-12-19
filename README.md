@@ -2,7 +2,7 @@
 
 A **Literature (Ngữ văn)** study assistant for lower-secondary students (grades 6–9). It covers this one subject only and helps students **do the work themselves** with step-by-step roadmaps, guiding questions and progressive hints, and **never gives away the answer or writes the essay for them**. The full specification is in [PROJECT.md](PROJECT.md). The product UI and AI replies are in Vietnamese.
 
-> **Current status: Phase 1 is done, plus the document ingest part of Phase 2.** The stack runs with a single Docker Compose command. Available: accounts, assignments (typed **or uploaded as image/PDF**), reading scanned PDFs and describing figures with a vision model, **ingest into PostgreSQL + pgvector**, hybrid search, prompt confirmation, progress, statistics, and the full Vietnamese UI. **Roadmap generation and per-step chat are not implemented yet**; see [Implementation status](#implementation-status).
+> **Current status: Phase 1 is done, plus the document ingest part of Phase 2.** The stack runs with a single Docker Compose command. Available: accounts, assignments (typed **or uploaded as image/PDF**), reading scanned PDFs and describing figures with a vision model, **ingest into PostgreSQL + pgvector**, hybrid search, prompt confirmation, progress, statistics, and the full Vietnamese UI. **AI roadmap generation and per-step chat** (both need an OpenRouter key and model); see [Implementation status](#implementation-status).
 >
 > This repo is **not ready for real students**. Running under Compose does not mean it is production-ready or compliant with children's data regulations; see [Children's data and security](#childrens-data-and-security).
 
@@ -84,7 +84,7 @@ By default every request includes `provider.data_collection = "deny"` (`LLM_PROV
 
 Keys are only passed to the **backend** container: they are not in the frontend, responses or logs.
 
-> Roadmap generation and per-step chat still return `503 LLM_NOT_IMPLEMENTED` even with a key, because that part has not been written.
+> Without a key and model, roadmap generation returns `503 LLM_NOT_CONFIGURED`.
 
 ## Image/PDF upload and search
 
@@ -260,7 +260,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` 
 | **Weekly class schedule** with optional Google Calendar linking (OAuth, one recurring event per session) | ✅ tested against a fake Google; **not tried with a real Google account** (needs credentials) |
 | **Teacher submission status table** (who has and has not submitted, with the text on request) and **system feedback**: teachers send it, admins read it | ✅ tested with fake data, not with a real class |
 | Vietnamese UI for all MVP screens + upload + search | ✅ |
-| **Roadmap generation** (`roadmap.txt` prompt + `retrieveContext`, schema + leakage validation) | ⏳ Phase 2: currently returns 503 |
+| **Roadmap generation** (`roadmap.txt` prompt + `retrieveContext`, schema + leakage validation) | ✅ needs a key and model; without them 503 `LLM_NOT_CONFIGURED` |
 | **Per-step chat** with hints 1→3 (the level and count are saved with each delivered hint) | ✅ |
 | Safety redirect in step chat (PROJECT.md §5.2) | ⏳ Phase 3: not written yet |
 | Real antivirus (ClamAV) replacing `BasicMalwareScanner`, EXIF image orientation fix | ⏳ before production |

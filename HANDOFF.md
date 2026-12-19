@@ -7,7 +7,8 @@ Only this section holds current state; the teacher section below is history. `J`
 
 - **Student session 1/3: DONE** (audit, S1, S2, S3).
 - Student session 2/3: not started. Student session 3/3: not started.
-- **Next:** open session 2 with S4 (search page), then S12 and S11, which have the same priority; verify S11 on the code before specifying it.
+- **Next:** open session 2 with S4 (search page), then S12 and S11, which have the same priority; verify S11 on the code before specifying it. The README intro and status table were corrected for roadmap generation and step chat only; session 3 still checks the rest of the student lines.
+- **Smoke test:** with AI configured, `smoke.sh` makes one real, paid model call per run, and the result can vary. If the roadmap step fails, read the returned code and treat it as a finding; do not loosen the assertion.
 - **Last full check (2026-12-19, end of session 1):** `./mvnw verify` exit 0 (42 unit, 1 skipped; 99 integration); frontend typecheck, test (91 passed) and build exit 0; 3 services healthy; `BASE_URL=http://localhost:8081 sh infra/scripts/smoke.sh` exit 0.
 - **Not checked:** the manual browser checks of S2 and S3 (360px, Lenis scrolling, dark mode, iOS Safari, a screen reader), and the hint texts with a real model.
 - **Baseline before any change:** frontend typecheck passed, 49 tests passed; backend `./mvnw verify` exit 0 (83 integration tests).
@@ -51,6 +52,7 @@ Only this section holds current state; the teacher section below is history. `J`
 | S8 | 8 | No dead `Sửa đề bài` link once the roadmap exists | TODO |
 | S9 | 9 | Keep an unsent classwork answer in the browser | TODO |
 | S11 | 4 | Step chat has no safety redirect (PROJECT.md §5.2, §13); found while specifying S1, verify first | TODO |
+| S13 | 9 | `ProgressAndStatisticsIT.seedRoadmap` uses mathematics-style sample steps; rewrite them as Literature (test data only) | TODO |
 | S10 | – | Export own data | BLOCKED: owner decision |
 
 ## Student needs owner decision

@@ -139,7 +139,7 @@ Container health: `GET /actuator/health/readiness` (Docker network only; Nginx r
 | ✅ | GET | `/assignments/{id}` | Detail + ACTIVE roadmap (or `null`) + each step's status. |
 | ✅ | GET | `/assignments/{id}/extraction` | Draft prompt (typed or assembled from files), warnings, status of each file/page, `processing`. |
 | ✅ | PATCH | `/assignments/{id}/prompt` | The student confirms/edits the prompt → `CONFIRMED`, and it is indexed into `content_chunks`. Files still being read → 409 `EXTRACTION_IN_PROGRESS`. |
-| ⏳ | POST | `/assignments/{id}/roadmap` | Prompt not confirmed → 422. After confirmation: currently returns 503 (`LLM_NOT_CONFIGURED` / `LLM_NOT_IMPLEMENTED`). With a model configured, a prompt from another subject is expected to return 422 `ROADMAP_NEEDS_CLARIFICATION` with a fixed message saying only Literature is supported; this depends on the model following `roadmap.txt`. |
+| ✅ | POST | `/assignments/{id}/roadmap` | Prompt not confirmed → 422. After confirmation: generates and saves the roadmap with the model; no key or model → 503 `LLM_NOT_CONFIGURED`. A prompt from another subject is expected to return 422 `ROADMAP_NEEDS_CLARIFICATION` with a fixed message saying only Literature is supported; this depends on the model following `roadmap.txt`. |
 | ✅ | POST | `/assignments/{id}/attachments` | Multipart, field `file`. **202** + `AttachmentView` (`PENDING`); reading runs in the background. |
 | ✅ | GET | `/assignments/{id}/attachments` | The assignment's files. |
 | ✅ | DELETE | `/assignments/{id}/attachments/{attachmentId}` | Deletes the file + pages + chunks + vectors + physical file; recomputes the draft if the assignment is still DRAFT. 204. |
