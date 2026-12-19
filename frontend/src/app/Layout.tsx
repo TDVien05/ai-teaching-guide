@@ -100,6 +100,14 @@ export function Layout() {
   usePageEnter(contentRef, location.pathname);
 
   useEffect(() => {
+    // Links that change the page on purpose (next step, back to the roadmap) ask for the new heading to get focus.
+    if (!(location.state as { focusHeading?: boolean } | null)?.focusHeading) return;
+    const heading = mainRef.current?.querySelector('h1');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+  }, [location.key]);
+
+  useEffect(() => {
     // Job events are a student endpoint. An admin passes through this layout for a moment right after logging in.
     if (user?.role !== 'STUDENT' || typeof EventSource === 'undefined') return;
     const source = new EventSource('/api/v1/jobs/events', { withCredentials: true });

@@ -6,10 +6,11 @@ import { Link, useParams } from 'react-router';
 import { QueryError } from '../../components/common/QueryError';
 import { MarkdownContent } from '../../components/common/MarkdownContent';
 import { StepStatusBadge } from '../../components/common/StatusBadges';
-import { Alert, Button, Card, EmptyState, LoadingBlock, Spinner, TextArea } from '../../components/ui';
+import { Alert, Button, Card, EmptyState, LoadingBlock, Spinner, TextArea, buttonVariants } from '../../components/ui';
 import { useAssignment } from '../../features/assignments/api';
 import { useSendFeedback, useSendMessage, useStepMessages } from '../../features/chat/api';
 import { useUpdateStepProgress } from '../../features/roadmaps/api';
+import { nextStep } from '../../features/roadmaps/nextStep';
 import { errorMessage } from '../../lib/api/client';
 import type { ChatMessage } from '../../lib/api/types';
 import { formatDateTime } from '../../lib/format';
@@ -30,6 +31,12 @@ function MessageBubble({ message }: { message: ChatMessage }) {
 }
 
 export function StepPage() {
+  const { stepId = '' } = useParams();
+  // The key starts every piece of state clean (draft, waiting job, errors, mutations) when the student moves to another step.
+  return <StepPageBody key={stepId} />;
+}
+
+function StepPageBody() {
   const { id = '', stepId = '' } = useParams();
   const assignment = useAssignment(id);
   const messages = useStepMessages(stepId);
@@ -72,8 +79,10 @@ export function StepPage() {
   }, [items]);
 
   if (assignment.isPending) return <LoadingBlock />;
-  if (assignment.isError) return <QueryError error={assignment.error} onRetry={() => assignment.refetch()} />;
-  const step = assignment.data.roadmap?.steps.find((s) => s.id === stepId);
+  // A failed reload keeps the page when data is already there.
+  if (!assignment.data) return <QueryError error={assignment.error} onRetry={() => assignment.refetch()} />;
+  const steps = assignment.data.roadmap?.steps ?? [];
+  const step = steps.find((s) => s.id === stepId);
   if (!step) {
     return (
       <EmptyState
@@ -87,6 +96,22 @@ export function StepPage() {
     );
   }
   const completed = step.status === 'COMPLETED_BY_STUDENT';
+  const doneCount = steps.filter((s) => s.status === 'COMPLETED_BY_STUDENT').length;
+  const next = completed ? nextStep(steps, step.order) : undefined;
+  const pressedStart = progress.isPending && !completed && progress.variables.status === 'IN_PROGRESS';
+  const pressedDone = progress.isPending && !pressedStart;
+  const draftWarning = completed && Boolean(draft.trim());
+
+  function setStatus(status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED_BY_STUDENT') {
+    if (progress.isPending) return;
+    progress.mutate({ stepId, status }, {
+      onSuccess: () => {
+        // "Em bắt đầu làm" disappears: keep the student's place unless they moved on.
+        const active = document.activeElement;
+        if (status === 'IN_PROGRESS' && (active?.id === 'step-start' || active === document.body)) document.getElementById('step-done')?.focus();
+      },
+    });
+  }
 
   function submit(message: string, requestHint: boolean) {
     if (send.isPending || pendingJobId) return;
@@ -133,15 +158,24 @@ export function StepPage() {
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button
+            id="step-done"
             variant={completed ? 'secondary' : 'primary'}
-            loading={progress.isPending}
-            onClick={() => progress.mutate({ stepId, status: completed ? 'IN_PROGRESS' : 'COMPLETED_BY_STUDENT' })}
+            aria-disabled={progress.isPending}
+            className={`aria-disabled:cursor-not-allowed aria-disabled:opacity-50${completed ? ' border-transparent bg-transparent shadow-none' : ''}`}
+            onClick={() => setStatus(completed ? 'IN_PROGRESS' : 'COMPLETED_BY_STUDENT')}
           >
-            {!progress.isPending && <MorphingIcon icon={completed ? CircleCheck : Circle} size={18} />}
+            {pressedDone ? <Spinner small /> : <MorphingIcon icon={completed ? CircleCheck : Circle} size={18} />}
             {completed ? 'Đánh dấu là chưa xong' : 'Em đã hoàn thành bước này'}
           </Button>
           {step.status === 'NOT_STARTED' && (
-            <Button variant="secondary" onClick={() => progress.mutate({ stepId, status: 'IN_PROGRESS' })}>
+            <Button
+              id="step-start"
+              variant="secondary"
+              aria-disabled={progress.isPending}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              onClick={() => setStatus('IN_PROGRESS')}
+            >
+              {pressedStart && <Spinner small />}
               Em bắt đầu làm
             </Button>
           )}
@@ -150,6 +184,24 @@ export function StepPage() {
           <div className="mt-3">
             <Alert tone="error">{errorMessage(progress.error)}</Alert>
           </div>
+        )}
+        <p role="status" className="mt-3 text-sm text-gray-600">
+          {doneCount === steps.length ? `Em đã đánh dấu xong cả ${steps.length} bước.` : `Em đã đánh dấu xong ${doneCount} trong ${steps.length} bước.`}
+        </p>
+        {draftWarning && (
+          <p id="draft-warning" className="mt-3 text-sm text-gray-600">
+            Em còn tin nhắn chưa gửi ở bước này. Nếu rời đi, phần đó sẽ mất.
+          </p>
+        )}
+        {completed && (
+          <Link
+            to={next ? `/assignments/${id}/steps/${next.id}` : `/assignments/${id}`}
+            state={{ focusHeading: true }}
+            aria-describedby={draftWarning ? 'draft-warning' : undefined}
+            className={buttonVariants({ variant: 'ghost', className: 'mt-3 w-full text-left sm:w-auto' })}
+          >
+            {next ? `Đến bước ${next.order}: ${next.title}` : 'Nhìn lại cả bài'}
+          </Link>
         )}
       </Card>
 

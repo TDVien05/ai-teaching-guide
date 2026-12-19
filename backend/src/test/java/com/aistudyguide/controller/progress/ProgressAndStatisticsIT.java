@@ -447,6 +447,40 @@ class ProgressAndStatisticsIT extends IntegrationTestBase {
                 .andExpect(jsonPath("$.items.length()").value(0));
     }
 
+    // S3-AC1: a PATCH from a signed-out visitor (401), a teacher (403) or another student (404) changes nothing;
+    // the owner's status and completed_at stay as they were.
+    @Test
+    void progressPatchFromStrangersChangesNothingOfTheOwnersStep() throws Exception {
+        MockHttpSession owner = registerAndLogin(uniqueUsername("s3owner"));
+        MockHttpSession other = registerAndLogin(uniqueUsername("s3other"));
+        MockHttpSession teacher = teacherSession();
+        UUID assignment = createTextAssignment(owner, "Đề của chủ sở hữu.");
+        UUID step = seedRoadmap(assignment).get(0).getId();
+        UUID ownerId = ownerId(owner);
+        mvc.perform(patch("/api/v1/steps/{id}/progress", step).with(csrf()).session(owner)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"COMPLETED_BY_STUDENT\"}"))
+                .andExpect(status().isOk());
+        StepProgress before = progress.findByUserIdAndStepId(ownerId, step).orElseThrow();
+        assertThat(before.getStatus()).isEqualTo(StepProgress.Status.COMPLETED_BY_STUDENT);
+        assertThat(before.getCompletedAt()).isNotNull();
+
+        String attempt = "{\"status\":\"IN_PROGRESS\"}";
+        mvc.perform(patch("/api/v1/steps/{id}/progress", step).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(attempt))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/v1/steps/{id}/progress", step).with(csrf()).session(teacher)
+                        .contentType(MediaType.APPLICATION_JSON).content(attempt))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/v1/steps/{id}/progress", step).with(csrf()).session(other)
+                        .contentType(MediaType.APPLICATION_JSON).content(attempt))
+                .andExpect(status().isNotFound());
+
+        StepProgress after = progress.findByUserIdAndStepId(ownerId, step).orElseThrow();
+        assertThat(after.getStatus()).isEqualTo(StepProgress.Status.COMPLETED_BY_STUDENT);
+        assertThat(after.getCompletedAt()).isEqualTo(before.getCompletedAt());
+    }
+
     @Test
     void chatWithoutLlmIsAcceptedAsBackgroundJobAndFeedbackIsStored() throws Exception {
         MockHttpSession session = registerAndLogin(uniqueUsername("chat"));

@@ -6,7 +6,7 @@ Only this section holds current state; the teacher section below is history. `J`
 ## Student state
 
 - **Student session 1/3: IN_PROGRESS** (audit done).
-- **Next:** S3 specification. Known trap: `StepPage` keeps its state (draft, waiting job, errors) when only `stepId` changes, so a link to the next step needs a `key`.
+- **Next:** the full end-of-session checks.
 - **Baseline before any change:** frontend typecheck passed, 49 tests passed; backend `./mvnw verify` exit 0 (83 integration tests).
 
 ## Student journey audit
@@ -40,7 +40,7 @@ Only this section holds current state; the teacher section below is history. `J`
 | S1 | 1 | Progressive hints, level 1 → 2 → 3, counted in progress and statistics | DONE |
 | S2 | 2 | Step chat shows the newest messages and can load older ones | DONE |
 | S12 | 4 | The whole step conversation is sent to the model: cost grows and a long step can pass the context limit (found while specifying S2) | TODO |
-| S3 | 3 | After finishing a step: next step, or a closing summary | IN_PROGRESS |
+| S3 | 3 | After finishing a step: next step, or a closing summary | DONE |
 | S4 | 4 | Search page for own assignments and files | TODO |
 | S5 | 5 | Change own password | TODO |
 | S6 | 6 | Active days count real study activity | TODO |
@@ -188,6 +188,62 @@ Only this section holds current state; the teacher section below is history. `J`
 
 **Out of scope:** jumping to a date, search in the chat, loading older messages by scrolling, free chat history, S11. **Proposed new item S12, right after S2:** `StepChatWorker` sends the *whole* conversation to the model. Cost grows with every message, and a long step can pass the model's context limit, after which every reply there fails; PROJECT.md §8 asks for "a shortened history" and free chat stops at 20 messages. It is separate because it changes the model's input, not what the student sees: it needs its own limit, tests and an evaluation note, and `AnswerLeakCheck` must still get all earlier messages.
 
+### S3 Next step and closing summary
+
+**Problem.** Marking a step done only flips its button and badge. The student has to go back and find the next step, and nothing closes the work after the last one.
+
+**Basis.** PROJECT.md §4.2 step 6 (summarize, suggest the next step, show progress), step 5 (done = self-marked), §2 (no gamification, no pressure), §12 (phone first, keyboard, screen reader, calm motion).
+
+**Design.** Frontend only. Everything comes from the steps in the assignment detail (`order`, `status`, `hintsRequested`), never from "the request has just succeeded", so reopening a done step works too. No model call and no stored summary.
+
+**Rules**
+- **Next step:** the first step after this one that is not `COMPLETED_BY_STUDENT`; if none, the first such step of the roadmap (one skipped earlier); if none, all are done. One small function `nextStep(steps, afterOrder = 0)` in `features/roadmaps/`, used by both pages. Any step can still be opened, and nothing opens by itself.
+- **`StepPage`:** the count is always shown. The link to the next step shows only while **this** step is done; when all are done, a link to the roadmap replaces it.
+- **`RoadmapPage`:** a link to `nextStep(steps)` while work is left; the closing summary when all are done.
+- **The summary** holds the hints received (total and per step) and an invitation to reread the work, below the progress bar. No score, praise, badge or comparison. No dates: marking a done step again from an old tab renews `completedAt`.
+
+**Edge cases**
+- **Un-marking:** the link (or summary) disappears and the count goes down; hints stay counted (S1).
+- **Failed PATCH:** the existing error `Alert`; status, count and link stay as they were, and the button works again.
+- **Saved, but the reload fails:** `onSuccess` first writes the returned `status` and `completedAt` into the cached detail, then invalidates as today. `StepPage` shows `QueryError` only when it has no data; today any failed reload replaces the page.
+- **Another tab:** opening a page and every PATCH reload the detail, so the suggestion corrects itself. PATCH sends a fixed status, so the last one wins. If the suggested step is already done, its own page suggests the next.
+- **Step → step (known trap):** `StepPage` becomes a thin wrapper around the present body with `key={stepId}`. Draft, waiting job, errors, `replied` and all mutations (also the report) start clean.
+- **Unsent text:** lost on leaving, as with every link today, but now said beforehand, above the link. No dialog.
+- **Leaving while the tutor writes:** allowed. The job goes on and the reply is saved as a message; job *events* are not stored. On return the messages reload. The waiting line is gone but the reply still appears. A failure meanwhile is not shown: the question stands without a reply and can be sent again.
+
+**Access and data.** Unchanged, no migration. `PATCH /steps/{id}/progress`: `404` for another student is covered by `ProgressAndStatisticsIT.stepEndpointsEnforceOwnership`; `401` signed out and `403` teacher have no test yet → AC1. **API:** unchanged.
+
+**UI** (no new component, variant, colour, icon or animation)
+- **`StepPage`, first card, in this order:** progress buttons, error `Alert`, status, draft warning, link. The link is the next tab stop.
+- **Status:** an always mounted `<p role="status">` (`mt-3 text-sm text-gray-600`): `Em đã đánh dấu xong {done} trong {total} bước.` or `Em đã đánh dấu xong cả {total} bước.`
+- **Link** (both pages): `Đến bước {n}: {title}`, or `Nhìn lại cả bài` to `/assignments/{id}`. `buttonVariants({ variant: 'ghost' })` (blue text) with `mt-3 w-full text-left sm:w-auto`: 44px on phones, the full title wraps.
+- **One main action:** on a done step `Đánh dấu là chưa xong` gets `border-transparent bg-transparent shadow-none` and the link is the card's only outlined button. The chat stays as it is: an empty `Gửi` is disabled.
+- **Draft warning,** only with that link and a non-empty draft: `Em còn tin nhắn chưa gửi ở bước này. Nếu rời đi, phần đó sẽ mất.` (`mt-3 text-sm text-gray-600`), tied to the link with `aria-describedby`.
+- **While saving:** S1's `aria-disabled` pattern and a guard on both progress buttons, `<Spinner small />` in the pressed one; not `loading`. Focus stays there. `Em bắt đầu làm` disappears on success: focus goes to `Em đã hoàn thành bước này`, unless the student has moved on.
+- **After navigation:** the link carries `state={{ focusHeading: true }}`. One effect in `Layout.tsx` on `location.key` then gives the page's `<h1>` `tabindex="-1"` and focuses it with `preventScroll`. `useSmoothScroll` already puts `<main>` at the top.
+- **`RoadmapPage`, under `ProgressBar`:** the self-marked note moves here from below the list (`mt-2 text-xs`, `text-gray-500` → `text-gray-600`), then the link or the summary.
+- **Summary,** static text: `<h2>` `Nhìn lại bài làm`; if any hints, `Em đã nhận {sum} gợi ý: Bước 2 (2 gợi ý), Bước 3 (1 gợi ý).` (only steps with hints); `Em đọc lại cả bài một lượt, so với mục tiêu ở trên và câu “Tự kiểm tra” ở từng bước nhé. Muốn sửa bước nào, em cứ mở lại bước đó.`
+
+**Also update:** the README status table row for self-marked progress. `docs/api.md`, prompts and `cases.json` do not change (no API or AI change).
+
+**Acceptance criteria** (IT = `ProgressAndStatisticsIT`; FE = `roadmaps.test.tsx`, with a fixture of several steps, messages per step and a PATCH mock that changes its state)
+1. **S3-AC1 (IT)** PATCH progress gives `401` signed out, `403` to a teacher and `404` to another student; the owner's step keeps its status and `completedAt`.
+2. **S3-AC2 (FE)** With steps 1–4 open, marking 2 done sends `COMPLETED_BY_STUDENT`, shows `1 trong 4` in the status and a link to step 3. If 3 is already done, the link goes to 4.
+3. **S3-AC3 (FE)** With 1 open and 2–3 done, marking 4 done links to step 1.
+4. **S3-AC4 (FE)** Opening a done step shows the count and the link without a PATCH; opening an open step shows no link.
+5. **S3-AC5 (FE)** Marking the last open step done shows `cả 4 bước` and `Nhìn lại cả bài`, which opens the roadmap with the summary and focus on its `<h1>`.
+6. **S3-AC6 (FE)** Un-marking sends `IN_PROGRESS`, removes the link and lowers the count in the same status element.
+7. **S3-AC7 (FE)** A failed PATCH shows the server's message and no link, and the next press works. A PATCH that succeeds before a failed reload still shows the step as done with its link.
+8. **S3-AC8 (FE)** While saving, the pressed button has `aria-disabled="true"` and keeps focus, and a second press sends nothing; after success it still has focus and Tab goes to the link. After `Em bắt đầu làm`, focus is on `Em đã hoàn thành bước này`.
+9. **S3-AC9 (FE)** Following the link with a typed draft, a chat error and a sent report shows an empty text box and neither message on the next step. The warning describes the link only while the draft is not empty.
+10. **S3-AC10 (FE)** Leaving while a reply is pending: the next step can send at once, and a `SUCCEEDED` for the old step does not change its status line. Going back shows the saved reply.
+11. **S3-AC11 (FE)** After the link, the new `<h1>` has focus and `<main>`, scrolled before, has `scrollTop` 0. A first open and the roadmap list's links do not focus it.
+12. **S3-AC12 (FE)** The roadmap with open steps links to the first one and has no summary. With all done it has the summary and no `Đến bước` link; hints 0, 2, 1 read `3 gợi ý: Bước 2 (2 gợi ý), Bước 3 (1 gợi ý)`, and all 0 gives no hint sentence. The self-marked note shows once in both cases.
+
+**Manual check** (browser, not a criterion): 360px and desktop, with motion and with reduced motion, light and dark, keyboard only, a long step title.
+
+**Out of scope:** an AI-written summary, a summary of the chat, keeping drafts (S9 covers classwork only), restoring the waiting line or a missed error on return, opening the next step automatically, a fixed order of steps, focus after other links.
+
 ## Student session log
 
 ### Session 1 (2026-12-19)
@@ -229,6 +285,25 @@ Only this section holds current state; the teacher section below is history. `J`
   | S2-AC9 | `sends no second request while an older page is loading`, `shows the reply when it arrives during an older-page load` |
   | S2-AC10 | `reads the status line without announcing the list or older loads` |
   | S2-AC11 | `moves focus to the message that was first when older messages load`, `leaves focus in the text box when the student moved there during the load`, `moves no focus to a message on open or when a reply arrives` |
+- **S3 DONE.** Changed: new `F/features/roadmaps/nextStep.ts`, `F/features/roadmaps/api.ts`, `StepPage.tsx`, `RoadmapPage.tsx`, `F/app/Layout.tsx`, `README.md`. No backend change. `ProgressAndStatisticsIT` 11 passed; `roadmaps.test.tsx` 42 passed; typecheck and build passed.
+  - Mutations caught: no `key={stepId}`, no wrap-around to a skipped step, no heading focus, no cached status, no double-press guard.
+  - The manual browser check in the specification has **not** been done. An unsent chat draft is lost when leaving a step; the page now says so first.
+  - Seen, not changed: `ProgressAndStatisticsIT.seedRoadmap` still has mathematics-style sample steps from before the Literature-only rule.
+
+  | Criterion | Test (`PI` = `ProgressAndStatisticsIT`, the rest in `roadmaps.test.tsx`) |
+  |---|---|
+  | S3-AC1 | PI `progressPatchFromStrangersChangesNothingOfTheOwnersStep` |
+  | S3-AC2 | `marks a step done, shows the count and links to the next open step`, `links past a step that is already done` |
+  | S3-AC3 | `links back to the first open step when the last step is marked done` |
+  | S3-AC4 | `shows the count and the next link on a done step without saving anything`, `shows no link on an open step` |
+  | S3-AC5 | `closes the work on the last step, and the link opens the summary with focus on the heading` |
+  | S3-AC6 | `un-marks a done step, removes its link and lowers the count in the same line` |
+  | S3-AC7 | `shows the server message and no link when saving fails, and the next press works`, `shows the saved step with its link when the reload after saving fails` |
+  | S3-AC8 | `keeps the pressed button focused and sends one save while it waits`, `moves focus from the start button to the done button once the step starts` |
+  | S3-AC9 | `clears the draft, the chat error and the report when the student follows the link` |
+  | S3-AC10 | `lets the next step send at once, ignores the old reply and shows the saved reply on return` |
+  | S3-AC11 | `focuses the new heading after the link and puts main back at the top`, `does not focus the heading on a first open`, `does not focus the heading when a roadmap list link opens a step` |
+  | S3-AC12 | `links to the first open step on the roadmap and shows no summary while work is left`, `shows the closing summary with the hints per step when all steps are done`, `shows the closing summary without a hint sentence when no hints were asked` |
 
 ---
 
