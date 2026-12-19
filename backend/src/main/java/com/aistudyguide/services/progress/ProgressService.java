@@ -30,8 +30,8 @@ public class ProgressService {
     @Transactional
     public ProgressView update(UUID userId, UUID stepId, StepProgress.Status status) {
         steps.findOwned(stepId, userId).orElseThrow(ApiException::notFound);
-        StepProgress entry = progress.findByUserIdAndStepId(userId, stepId)
-                .orElseGet(() -> new StepProgress(userId, stepId));
+        progress.insertIfMissing(userId, stepId); // a concurrent hint insert cannot make this save fail
+        StepProgress entry = progress.findByUserIdAndStepId(userId, stepId).orElseThrow();
         entry.changeStatus(status, Instant.now(clock));
         log.info("Step progress changed: status={}", status);
         return ProgressView.from(progress.saveAndFlush(entry));

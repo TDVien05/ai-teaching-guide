@@ -40,7 +40,7 @@ export function StatisticsPage() {
             <Tile label="Bài có lộ trình" value={stats.data.assignmentsWithRoadmap} icon={MapIcon} index={1} />
             <Tile label="Bước em tự hoàn thành" value={stats.data.stepsCompletedByStudent} icon={CheckCircle2} index={2} />
             <Tile label="Tổng số bước" value={stats.data.totalSteps} icon={ListChecks} index={3} />
-            <Tile label="Lần xin gợi ý" value={stats.data.hintsRequested} icon={Lightbulb} index={4} />
+            <Tile label="Gợi ý đã nhận" value={stats.data.hintsRequested} icon={Lightbulb} index={4} />
             <Tile label="Ngày học (30 ngày qua)" value={stats.data.activeDaysLast30} icon={CalendarDays} index={5} />
           </div>
           <p className="text-xs text-gray-600">{stats.data.note}</p>

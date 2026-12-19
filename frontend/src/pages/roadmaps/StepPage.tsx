@@ -22,8 +22,8 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       <div className={`max-w-[85%] rounded-[22px] px-4 py-2.5 text-[15px] ${mine ? 'rounded-br-md bg-accent-700 text-white' : 'rounded-bl-md bg-surface text-gray-900 shadow-apple'}`}>
         {/* Always render as plain text; never render HTML from the AI or the student. */}
         {mine ? <p className="whitespace-pre-wrap">{message.body}</p> : <MarkdownContent content={message.body} />}
-        <p className={`mt-1 text-[11px] ${mine ? 'text-accent-100' : 'text-gray-500'}`}>
-          {mine ? 'Em' : 'Trợ giảng'} · {formatDateTime(message.createdAt)}
+        <p className={`mt-1 text-[11px] ${mine ? 'text-white' : 'text-gray-600'}`}>
+          {mine ? 'Em' : 'Trợ giảng'}{!mine && message.feedbackType === 'HINT' && message.hintLevel ? ` · Gợi ý mức ${message.hintLevel}` : ''} · {formatDateTime(message.createdAt)}
         </p>
       </div>
     </li>
@@ -179,10 +179,12 @@ export function StepPage() {
             <Button
               type="button"
               variant="secondary"
-              disabled={send.isPending || Boolean(pendingJobId)}
+              aria-disabled={send.isPending || Boolean(pendingJobId)}
+              aria-describedby="hint-help"
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               onClick={() => submit(draft.trim() || 'Em cần thêm gợi ý cho bước này.', true)}
             >
-              Gợi ý thêm
+              Gợi ý thêm (mức {Math.min(step.hintLevel + 1, 3)})
             </Button>
             <Button
               type="button"
@@ -193,6 +195,10 @@ export function StepPage() {
               Mình chưa biết bắt đầu
             </Button>
           </div>
+          <p id="hint-help" className="text-xs text-gray-600">
+            Gợi ý có ba mức, mức sau nói rõ hơn về cách làm. Em cứ xin khi cần.
+            {step.hintsRequested > 0 && <span> Em đã nhận {step.hintsRequested} gợi ý ở bước này.</span>}
+          </p>
         </form>
       </Card>
 

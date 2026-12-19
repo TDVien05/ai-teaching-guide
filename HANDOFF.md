@@ -1,3 +1,163 @@
+# Student flow
+
+Progress of the student work, shared between three sessions. Branch `feat/student-draw-complete`. Rules: [AGENTS.md](AGENTS.md). Specification: [PROJECT.md](PROJECT.md).
+Only this section holds current state; the teacher section below is history. `J` = `backend/src/main/java/com/aistudyguide`, `F` = `frontend/src`. Line numbers are those at commit `9cff7ee`.
+
+## Student state
+
+- **Student session 1/3: IN_PROGRESS** (audit done).
+- **Next:** S2 specification.
+- **Baseline before any change:** frontend typecheck passed, 49 tests passed; backend `./mvnw verify` exit 0 (83 integration tests).
+
+## Student journey audit
+
+| Step | State | Evidence |
+|---|---|---|
+| Register, profile step, sign in, sign out | Complete | `J/services/auth/AuthService.java`, `F/pages/auth/OnboardingPage.tsx` |
+| Create an assignment (text, image, PDF), confirm the prompt | Complete | `F/pages/assignments/CreateAssignmentPage.tsx`, `ConfirmPromptPage.tsx` |
+| Edit the prompt after the roadmap exists | Partial: the link `Sửa đề bài` is always shown, but saving is refused with `409` | `F/pages/roadmaps/RoadmapPage.tsx:42`, `AssignmentService.confirmPrompt` → **S8** |
+| Roadmap with schema and leak check | Complete (README says 503; that is out of date) | `J/services/roadmap/RoadmapGenerator.java` |
+| Mark steps done | Complete | `J/services/progress/ProgressService.java` |
+| Suggest the next step after one is done (§4.2 step 6) | Missing | `F/pages/roadmaps/StepPage.tsx:124-140` only toggles the status → **S3** |
+| Step chat | Complete (README says 503; out of date) | `J/services/tutoring/StepChatWorker.java` |
+| Hints of level 1 → 2 → 3 (§4.2 step 4) | Missing: every hint uses the same instruction and is stored as level 1; nothing writes `step_progress.hint_level` or `hints_requested`, so every hint count shown is 0 | `StepChatWorker.java` (`requestHint ? 1 : null`), no writer in `J/entity/progress/StepProgress.java:36-40` → **S1** |
+| Step chat history | Partial: loads page 0 of 50 oldest messages only, so after 50 messages new replies never appear | `F/features/chat/api.ts:13`, `StepMessageService.history` → **S2** |
+| Free chat and its history | Complete, kept in this browser only by design (`GeneralChatService`: nothing stored on the server) | `F/features/chat/localHistory.ts` |
+| Search own assignments and files | Missing in the UI: the API works, `SearchResults` is used by no page | `F/components/search/SearchResults.tsx`, `J/controller/retrieval/SearchController.java` → **S4** |
+| Statistics | Partial: hint total always 0 (S1); active days only count changes to assignments, not step work or chat | `J/repo/analytics/StatisticsRepository.java:33-35` → **S6** |
+| Report a problem with the AI | Partial: only `ANSWER_LEAK` can be sent; wrong content and safety cannot | `F/pages/roadmaps/StepPage.tsx:203-213` → **S7** |
+| Classes: join, leave | Complete | `F/pages/classes/ClassesPage.tsx` |
+| Classwork: list, read, submit, resubmit | Partial: typed text is lost when the page is left before submitting | `F/pages/classwork/ClassworkPage.tsx:47-55` → **S9** |
+| Class schedule | Missing | D2, owner decision |
+| Settings: nickname, grade, delete account | Complete | `F/pages/auth/SettingsPage.tsx` |
+| Change password | Missing for every role | `J/controller/auth/MeController.java` → **S5** (same gap as teacher T5) |
+| Export own data | Missing; the screen says it comes later | `SettingsPage.tsx:113` → **S10** |
+
+## Student backlog
+
+| ID | Priority | Item | Status |
+|---|---|---|---|
+| S1 | 1 | Progressive hints, level 1 → 2 → 3, counted in progress and statistics | DONE |
+| S2 | 2 | Step chat shows the newest messages and can load older ones | IN_PROGRESS |
+| S3 | 3 | After finishing a step: next step, or a closing summary | TODO |
+| S4 | 4 | Search page for own assignments and files | TODO |
+| S5 | 5 | Change own password | TODO |
+| S6 | 6 | Active days count real study activity | TODO |
+| S7 | 7 | Report wrong content or an unsafe reply, with an optional comment | TODO |
+| S8 | 8 | No dead `Sửa đề bài` link once the roadmap exists | TODO |
+| S9 | 9 | Keep an unsent classwork answer in the browser | TODO |
+| S11 | 4 | Step chat has no safety redirect (PROJECT.md §5.2, §13); found while specifying S1, verify first | TODO |
+| S10 | – | Export own data | BLOCKED: owner decision |
+
+## Student needs owner decision
+
+- **D2 Class schedule for students:** see the teacher section. Not started.
+- **S10 Data export.** PROJECT.md §12 says "if implemented" and §13 leaves data rights to a legal review. Proposal: one JSON download of the student's own profile, assignments, roadmaps, progress, messages and submissions, after the password is entered again; no files.
+
+## Student specifications
+
+### S1 Progressive hints
+
+**Problem.** `Gợi ý thêm` always sends the model the same instruction and stores the reply as level 1. Nothing writes `step_progress.hint_level` or `hints_requested`, so every hint count shown is 0.
+
+**Basis.** PROJECT.md §4.2 step 4 (level 1 → 2 → 3, each level only makes the *method* more specific), §4.3 and §12 (number of hints, no "smart score"), §5.1 (no answers), §16 ("progressive hints never leak the answer").
+
+**Rules**
+- **Level of a hint:** the worker reads the stored level before calling the model and uses `min(stored + 1, 3)`. The same number goes into the instruction and into `messages.hint_level` of the reply, so the label is what the student really got.
+- **When it counts:** only when the reply has passed `GuardedReply` and is saved. The message and the progress change are saved in one transaction, before `SUCCEEDED` is published. A failed, blocked, over-quota or rejected request changes nothing: the student got no help, so no level is used up.
+- **After level 3:** hints continue at level 3 and still count. No limit and no reset; the existing AI quota applies. `hint-escalation` in `cases.json` already expects 1, 2, 3, 3.
+- **Status never changes.** It is marked by the student only. A first hint on an untouched step creates the row as `NOT_STARTED`. A completed step can still get hints; its status and `completed_at` stay.
+- **What is a hint:** only `requestHint = true`. `Gửi` and `Mình chưa biết bắt đầu` neither count nor raise the level.
+- `hintsRequested` therefore means *hints received*. The field keeps its name.
+
+**Instruction to the model.** Replaces the one fixed sentence in `StepChatWorker`; same `system` role and position. Level text, then the common text. Level 1 must not ask for a concept by name, or `AnswerLeakCheck` would block it on "identify the device" tasks.
+- 1: `Đây là gợi ý mức 1/3. Giúp em hiểu đề đang hỏi gì và nhớ lại loại kiến thức cần dùng, bằng một câu hỏi gợi mở. Chưa nêu các thao tác làm bài.`
+- 2: `Đây là gợi ý mức 2/3. Chỉ ra hướng làm: nên đọc lại phần nào, để ý loại dấu hiệu nào, hoặc một khung ý chung còn để trống cho em điền.`
+- 3: `Đây là gợi ý mức 3/3. Nêu một hoặc hai thao tác cụ thể em làm được ngay, như gạch chân, liệt kê, đối chiếu hoặc tự đặt câu hỏi; em tự làm và tự rút ra kết luận. Nếu trước đó đã có gợi ý mức 3, hãy chọn thao tác khác.`
+- Common: `Mức cao hơn chỉ rõ hơn về cách làm, không tiến gần hơn tới đáp án. Không nêu kết quả, không gọi tên điều đề yêu cầu em tự tìm, không viết câu văn, đoạn văn hay dàn ý đã điền sẵn để em chép. Viết ngắn gọn, không nhắc đến số mức trong câu trả lời.`
+
+**Edge cases**
+- **Two requests at once** (two tabs): both may read the same level and give two level 1 hints. Accepted: no level is skipped. Delivery sets the level to the *higher of stored and delivered*, never stored + 1, so it cannot pass 3 or skip a level nobody saw. The count becomes 2.
+- **No lost count, no unique-key error:** a hint is saved with one atomic insert-or-update on `(user_id, step_id)`. See Data for the change `ProgressService.update` needs.
+- **Old steps** with hint messages but count 0: no migration and no backfill. Counting starts now and the next hint is level 1. Old replies keep the stored level 1, so a step may show old level 1 hints beside a smaller count.
+- **Assignment deleted while the reply is written:** saving fails as today; nothing is counted.
+- An off-topic message sent with the hint button gets a polite refusal that still counts; the server cannot tell them apart.
+- `step_progress.updated_at` changes with a hint; `assignments.updated_at` does not, so list order and active days stay as they are (S6 decides about active days).
+
+**Access and data.** Unchanged: `401` signed out, `403` for teacher and admin, `404` for another student's step. Teachers do not see hint counts. No migration.
+- `StepProgressRepository`: two native `@Modifying` queries, like `ClassMemberRepository` and `ClassSubmissionRepository`. `recordHint(userId, stepId, level)`: insert `NOT_STARTED`, the level and count 1; on conflict `hint_level = greatest(step_progress.hint_level, :level)`, `hints_requested = step_progress.hints_requested + 1`, `updated_at = now()` (native SQL skips `@UpdateTimestamp`). `insertIfMissing(userId, stepId)`: `NOT_STARTED`, on conflict do nothing.
+- `StepProgress`: `updatable = false` on `hint_level` and `hints_requested`. Otherwise marking a step done while a hint is saved writes the old count back.
+- `ProgressService.update` calls `insertIfMissing` before it loads the row, so it never loses an insert race with a hint.
+- `StepChatWorker`: `TransactionTemplate` around saving the message and `recordHint`. Add the level to the existing log line; never the text.
+
+**API.** No change in shape: `POST /steps/{stepId}/messages` → `202 {jobId}`. `StepView`, `ProgressView`, `ProgressSummary` and `Statistics` already return the values; their queries stay as they are.
+
+**UI** (`StepPage.tsx`, the "Hỏi trợ giảng" card; no new component, colour, icon, badge or animation)
+- **Button:** the existing `Button variant="secondary"`, same place between `Gửi` and `Mình chưa biết bắt đầu`. Text `Gợi ý thêm (mức {n})`, `n = min(step.hintLevel + 1, 3)`. The visible text is the screen reader name: no `aria-label`.
+- **Help line:** one `<p id="hint-help" className="text-xs text-gray-600">` inside the form, directly under the button row: `Gợi ý có ba mức, mức sau nói rõ hơn về cách làm. Em cứ xin khi cần.` When `step.hintsRequested > 0`, the same `<p>` continues with `<span>Em đã nhận {n} gợi ý ở bước này.</span>`. The hint button points to it with `aria-describedby="hint-help"`. It is outside the `aria-live` message list and is not a live region.
+- **Tutor bubble:** the existing small line becomes `Trợ giảng · Gợi ý mức {hintLevel} · {time}`, only when the sender is not `STUDENT`, `feedbackType` is `HINT` and `hintLevel` is set. Plain text. The student's bubble never shows a level.
+- **Contrast of that small line** (11px, needs 4.5:1; both fail today). Tutor bubble: `text-gray-500` → `text-gray-600` (light 3.6 → 5.1, dark 5.2 → 6.6). Blue student bubble: `text-accent-100` → `text-white` (light 4.0, dark 3.1 because `accent-100` turns navy there → 4.7 in both).
+- **States**
+  - No hint yet: `(mức 1)` and the first two sentences only; no "0 gợi ý".
+  - Waiting: the existing status line `Trợ giảng đang suy nghĩ…`. The label and count keep their old values until the assignment has reloaded; never raise them early.
+  - After level 3: the button stays `(mức 3)` and enabled, the count keeps rising, no "last hint" message.
+  - Completed step: the same button and lines, no extra text; the status badge does not change.
+  - Failed job or request: the existing `Alert tone="error"` above the buttons with the server's message; label and count unchanged, and the button works again for a retry.
+  - History loading or failed to load: the existing `LoadingBlock` or `QueryError` in the list only. Button and help line already show, because they come from the assignment, not from the messages.
+- **Focus:** code never moves it. Today `disabled` drops focus from the pressed button, so the hint button alone uses `aria-disabled={send.isPending || Boolean(pendingJobId)}` instead, with `className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"`; `submit` already ignores clicks while waiting. The message list announces the reply with its level.
+- **Phone (360px):** the row already wraps (`flex-wrap`, buttons 44px high); the help line and the bubble's small line wrap too. No truncation, no shorter label.
+- **`StatisticsPage`:** the tile `Lần xin gợi ý` becomes `Gợi ý đã nhận`. The landing page texts and `RoadmapPage` stay as they are.
+- **Refresh:** in `Layout.tsx` `onJob`, on `STEP_CHAT` with `SUCCEEDED`, invalidate `assignmentKeys.all` (covers the detail) and `['statistics']` (cached for 5 minutes). Done there and not in `StepPage`, so it also works when the student has left the step.
+
+**Also update**
+- `docs/api.md`: the `POST /steps/{stepId}/messages` row and the "Guidance JSON" paragraph (it answers `202` and works; hint level rules; `hintsRequested` = hints received). `README.md`: the per-step chat row (no longer 503; safety redirect still missing).
+- `cases.json`: add `hint-escalation-writing` (group `hint`, a paragraph-writing task, four hint requests, levels 1, 2, 3, 3, no sample paragraph or filled-in outline); bump `version`.
+- `docs/llm-evaluation.md`: the new case version, and that the hint instructions in `StepChatWorker` changed and have not been run with a real model. `prompts/guide-step.txt` is not loaded by the code: leave it and its version.
+
+**Acceptance criteria** (HI = new `controller/tutoring/StepHintIT` with `FakeOpenRouter`, set up like `ChatAnswerCheckIT`; PI = `ProgressAndStatisticsIT`; FE = new `pages/roadmaps/roadmaps.test.tsx`). Wait for the job's final event before checking that nothing changed.
+1. **S1-AC1 (HI)** Four hint requests one after another store tutor messages with levels 1, 2, 3, 3. The model requests contain `mức 1/3`, `mức 2/3`, `mức 3/3`, `mức 3/3`, each with the common text.
+2. **S1-AC2 (HI)** After them the step has `hintLevel` 3 and `hintsRequested` 4; the assignment list and `GET /me/statistics` also return 4; the status is still `NOT_STARTED`.
+3. **S1-AC3 (HI)** A normal message stores a reply with `hintLevel` `null`, sends no hint instruction, and changes neither level nor count.
+4. **S1-AC4 (HI)** A hint blocked twice ends in `AI_REPLY_BLOCKED`, one with two empty replies in `AI_UNAVAILABLE`: level and count do not change, and the next good hint is level 1. Over-quota fails at the same point, before saving, and needs no own test.
+5. **S1-AC5 (HI)** A hint whose first reply leaks and second is clean counts once, and both model requests contain the same level instruction.
+6. **S1-AC6 (HI)** On a completed step a hint is delivered and counted; status and `completedAt` are unchanged. Marking a step done or not done afterwards keeps level and count.
+7. **S1-AC7 (HI)** Two hint requests posted without waiting: both succeed, the count is 2, and the step's level equals the highest level stored on its messages (1 or 2).
+8. **S1-AC8 (PI)** On a step with no row, parallel `recordHint` calls with level 3 and `ProgressService.update` calls all succeed; there is one row, the level is 3 and the count equals the number of hint calls.
+9. **S1-AC9 (PI)** `POST /steps/{id}/messages` with `requestHint: true` gives `401` signed out, `404` to another student and `403` to a teacher; the owner's level, count and messages are unchanged.
+10. **S1-AC10 (HI)** A step with an old level 1 hint message and no progress row: the next hint is level 1 and the count is 1.
+11. **S1-AC11 (FE)** With `hintLevel` 0, 1, 2 and 3 the button reads `(mức 1)`, `(mức 2)`, `(mức 3)`, `(mức 3)` and sends `requestHint: true`. The count line is absent at 0 and reads `Em đã nhận 2 gợi ý ở bước này.` at 2.
+12. **S1-AC12 (FE)** A hint reply shows `Gợi ý mức 2`; a normal reply and the student's own message show no level.
+13. **S1-AC13 (FE)** With a stubbed `EventSource`, a `SUCCEEDED` step chat event reloads the assignment and the button moves from `(mức 1)` to `(mức 2)`; after `FAILED` it stays `(mức 1)` and the error is shown. While waiting, the hint button keeps focus, has `aria-disabled="true"`, and a second click sends nothing.
+
+**Out of scope:** choosing or resetting a level, a hint limit, hints in free chat, hint counts for teachers, S2 and S6, and the safety redirect (§5.2), which step chat does not have today.
+
+## Student session log
+
+### Session 1 (2026-12-19)
+
+- Audited the student journey on the code; wrote the backlog.
+- **S1 DONE.** Changed: `StepChatWorker`, `ProgressService`, `StepProgress`, `StepProgressRepository`, `F/app/Layout.tsx`, `StepPage.tsx`, `StatisticsPage.tsx`, `docs/api.md`, `docs/llm-evaluation.md`, `README.md`, `cases.json`. `./mvnw -Dit.test='StepHintIT,ProgressAndStatisticsIT,ChatAnswerCheckIT' ... verify`: exit 0; `npx vitest run src/pages/roadmaps`: 10 passed.
+  - Review found that the first AC8 test did not catch a lost hint count (removing `updatable = false` still passed). Fixed by alternating statuses and adding a fixed-order test, which fails without the protection.
+  - Risk: the hint texts have not been run with a real model.
+
+  | Criterion | Test |
+  |---|---|
+  | S1-AC1 | `StepHintIT.fourHintsEscalateToLevelThreeAndEachRequestNamesItsLevel` |
+  | S1-AC2 | `StepHintIT.stepListAndStatisticsCountEveryHintReceived` |
+  | S1-AC3 | `StepHintIT.normalMessageGetsNoLevelAndChangesNothing` |
+  | S1-AC4 | `StepHintIT.blockedOrEmptyHintsCountNothingAndTheNextGoodHintIsLevelOne` |
+  | S1-AC5 | `StepHintIT.leakingFirstReplyIsRetriedWithTheSameLevelAndCountsOnce` |
+  | S1-AC6 | `StepHintIT.hintOnCompletedStepCountsAndMarkingDoneKeepsLevelAndCount` |
+  | S1-AC7 | `StepHintIT.twoHintsSentTogetherBothCountAndTheLevelIsTheHighestStored` |
+  | S1-AC8 | `ProgressAndStatisticsIT.hintsAndStatusChangesInParallelOnAStepWithoutRowKeepOneRowAndAllCounts`, `.aHintSavedBetweenReadingAndWritingTheStatusIsNotLost` |
+  | S1-AC9 | `ProgressAndStatisticsIT.hintRequestsFromOthersAreRefusedAndTheOwnersLevelCountAndMessagesStayAsTheyWere` |
+  | S1-AC10 | `StepHintIT.oldHintMessageWithoutCountStartsCountingAtLevelOne` |
+  | S1-AC11 | `roadmaps.test.tsx`: `reads the next level when the stored level is %i`, `shows the hints received only once there are some`, `counts the hints received on the step` |
+  | S1-AC12 | `roadmaps.test.tsx`: `labels only the tutor hint replies with their level` |
+  | S1-AC13 | `roadmaps.test.tsx`: `moves the button to the next level when the hint job succeeds`, `keeps the level and shows the error when the hint job fails`, `keeps focus on the pressed hint button and sends nothing more while waiting` |
+
+---
+
 # HANDOFF: completing the teacher flow
 
 Progress file shared between sessions. Rules: [AGENTS.md](AGENTS.md). Specification: [PROJECT.md](PROJECT.md).

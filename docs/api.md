@@ -261,7 +261,7 @@ The client polls every 2 seconds while `processing = true`. `text` is a suggesti
 |---|---|---|---|
 | ✅ | PATCH | `/steps/{stepId}/progress` | `{"status":"NOT_STARTED"\|"IN_PROGRESS"\|"COMPLETED_BY_STUDENT"}` |
 | ✅ | GET | `/steps/{stepId}/messages?page=&size=` | The step's chat history (oldest → newest), 50 per page by default. |
-| ⏳ | POST | `/steps/{stepId}/messages` | `{"message":"...","requestHint":true}`. The body is validated (≤ 2000 characters); currently returns 503. |
+| ✅ | POST | `/steps/{stepId}/messages` | `{"message":"...","requestHint":true}`. The body is validated (≤ 2000 characters). Answers `202 {jobId}`; the reply arrives as a `STEP_CHAT` job event. With `requestHint: true` the tutor gives a hint of level `min(stored hintLevel + 1, 3)`; after level 3 hints stay at level 3. The level and `hintsRequested` change only when the reply has passed the checks and is saved, never on a failed or blocked request. |
 | ✅ | POST | `/teacher/feedback` | `TEACHER` only. `{"category":"BUG"|"OTHER","comment":"1–1000 characters"}` → 201 `{id, category, createdAt, message}`. Any other category: 400 `VALIDATION_ERROR`. Stored in `feedback_reports` with no assignment or step. |
 | ✅ | GET | `/admin/feedback` | `ADMIN` only. The newest 200 reports sent by teachers: `[{ category, comment, senderRole, createdAt }]`. The sender's name, username and id are not included. |
 | ✅ | POST | `/feedback` | `{"category":"ANSWER_LEAK","assignmentId":"uuid?","stepId":"uuid?","comment":"?"}` → 201 |
@@ -345,6 +345,6 @@ There is no grading endpoint.
 
 **Roadmap JSON from the LLM** (PROJECT.md §6): the backend validates it before saving. It checks `schemaVersion = "1.0"`, `language = "vi-VN"`, 3–8 consecutive steps starting at 1, length limits matching the DB columns, Vietnamese content and answer leak heuristics. If invalid, regenerate at most once; if still invalid, return a friendly error and **never** the raw completion. `needsClarification = true` → assignment `NEEDS_CLARIFICATION`, and the response returns `clarificationQuestion`.
 
-**Guidance JSON** (chat): `{ "mode": "QUESTION|HINT|FEEDBACK|CLARIFY|SAFETY", "hintLevel": 0-3, "message": "...", "studentNextAction": "...", "needsHumanHelp": false }`. The response of `POST /steps/{id}/messages` will be the `MessageView` of the moderated tutor message.
+**Guidance JSON** (chat): `{ "mode": "QUESTION|HINT|FEEDBACK|CLARIFY|SAFETY", "hintLevel": 0-3, "message": "...", "studentNextAction": "...", "needsHumanHelp": false }`. `POST /steps/{id}/messages` answers `202 {jobId}` and works; the moderated tutor message is read from `GET /steps/{id}/messages`. `hintLevel` is the level of the hint (1-3, `null` for other messages). `hintsRequested` in the step, progress and statistics responses counts hints received, not buttons pressed.
 
 Logical response states: `NEEDS_CLARIFICATION`, `ROADMAP_READY`, `GUIDANCE_READY`, `SAFETY_REDIRECT`, `TEMPORARY_UNAVAILABLE` (mapped to HTTP 503 + `code`).

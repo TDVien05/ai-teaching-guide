@@ -1,5 +1,11 @@
 package com.aistudyguide.controller.progress;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -8,16 +14,40 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.aistudyguide.IntegrationTestBase;
+import com.aistudyguide.common.event.JobEventHub;
+import com.aistudyguide.entity.progress.StepProgress;
 import com.aistudyguide.entity.roadmap.Roadmap;
 import com.aistudyguide.entity.roadmap.RoadmapStep;
+import com.aistudyguide.entity.tutoring.Conversation;
+import com.aistudyguide.entity.tutoring.Message;
+import com.aistudyguide.repo.auth.UserRepository;
+import com.aistudyguide.repo.progress.StepProgressRepository;
 import com.aistudyguide.repo.roadmap.RoadmapRepository;
 import com.aistudyguide.repo.roadmap.RoadmapStepRepository;
+import com.aistudyguide.repo.tutoring.ConversationRepository;
+import com.aistudyguide.repo.tutoring.MessageRepository;
+import com.aistudyguide.services.auth.TeacherSeedProperties;
+import com.aistudyguide.services.auth.TeacherSeeder;
+import com.aistudyguide.services.progress.ProgressService;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Roadmaps are only created by the LLM (Phase 2), so this test inserts a sample roadmap directly into the DB to check
@@ -30,6 +60,170 @@ class ProgressAndStatisticsIT extends IntegrationTestBase {
 
     @Autowired
     RoadmapStepRepository steps;
+
+    @Autowired
+    StepProgressRepository progress;
+
+    @Autowired
+    ProgressService progressService;
+
+    @Autowired
+    ConversationRepository conversations;
+
+    @Autowired
+    MessageRepository messages;
+
+    @Autowired
+    TransactionTemplate tx;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    UserRepository users;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
+
+    /** Hint and chat jobs publish their events here; the rejected requests must publish none. */
+    @MockitoSpyBean
+    JobEventHub events;
+
+    private static final String TEACHER_PASSWORD = "mat-khau-giang-vien-thu";
+
+    // S1-AC8: parallel hints and status changes on a step with no row leave one row with the right level and count.
+    @Test
+    void hintsAndStatusChangesInParallelOnAStepWithoutRowKeepOneRowAndAllCounts() throws Exception {
+        MockHttpSession session = registerAndLogin(uniqueUsername("race"));
+        UUID userId = UUID.fromString(body(mvc.perform(get("/api/v1/me").session(session)).andReturn())
+                .get("id").asText());
+        UUID step = seedRoadmap(createTextAssignment(session, "Đọc bài ca dao về công cha nghĩa mẹ.")).get(0).getId();
+        assertThat(progress.findByUserIdAndStepId(userId, step)).isEmpty();
+
+        int hints = 20;
+        int updates = 20;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<?>> calls = new ArrayList<>();
+            for (int i = 0; i < hints; i++) {
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    tx.executeWithoutResult(status -> progress.recordHint(userId, step, 3));
+                    return null;
+                }));
+            }
+            for (int i = 0; i < updates; i++) {
+                // Alternate, because Hibernate writes nothing when the status stays the same.
+                StepProgress.Status next = i % 2 == 0 ? StepProgress.Status.IN_PROGRESS
+                        : StepProgress.Status.COMPLETED_BY_STUDENT;
+                calls.add(pool.submit(() -> {
+                    start.await();
+                    progressService.update(userId, step, next);
+                    return null;
+                }));
+            }
+            start.countDown();
+            // Future.get rethrows any failure from a call, so every call must succeed.
+            for (Future<?> call : calls) {
+                call.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        Map<String, Object> row = jdbc.sql("select count(*) as rows_found, max(hint_level) as level, "
+                        + "max(hints_requested) as hints, max(status) as status from step_progress where step_id = ?")
+                .param(step).query().singleRow();
+        assertThat(((Number) row.get("rows_found")).intValue()).isEqualTo(1);
+        assertThat(((Number) row.get("level")).intValue()).isEqualTo(3);
+        assertThat(((Number) row.get("hints")).intValue()).isEqualTo(hints);
+        assertThat(row.get("status")).isIn("IN_PROGRESS", "COMPLETED_BY_STUDENT");
+    }
+
+    // S1-AC8: the interleaving that would lose a hint, in a fixed order: read the row, save a hint, write the status.
+    @Test
+    void aHintSavedBetweenReadingAndWritingTheStatusIsNotLost() throws Exception {
+        MockHttpSession session = registerAndLogin(uniqueUsername("race"));
+        UUID userId = UUID.fromString(body(mvc.perform(get("/api/v1/me").session(session)).andReturn())
+                .get("id").asText());
+        UUID step = seedRoadmap(createTextAssignment(session, "Đọc bài ca dao về công cha nghĩa mẹ.")).get(0).getId();
+        progressService.update(userId, step, StepProgress.Status.IN_PROGRESS);
+        TransactionTemplate separate = new TransactionTemplate(tx.getTransactionManager());
+        separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        tx.executeWithoutResult(status -> {
+            StepProgress loaded = progress.findByUserIdAndStepId(userId, step).orElseThrow();
+            separate.executeWithoutResult(inner -> progress.recordHint(userId, step, 2));
+            loaded.changeStatus(StepProgress.Status.COMPLETED_BY_STUDENT, Instant.now());
+        });
+
+        StepProgress stored = progress.findByUserIdAndStepId(userId, step).orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(StepProgress.Status.COMPLETED_BY_STUDENT);
+        assertThat(stored.getHintLevel()).isEqualTo(2);
+        assertThat(stored.getHintsRequested()).isEqualTo(1);
+    }
+
+    // S1-AC9: a hint request is refused for signed-out users, teachers and other students, and nothing changes.
+    @Test
+    void hintRequestsFromOthersAreRefusedAndTheOwnersLevelCountAndMessagesStayAsTheyWere() throws Exception {
+        MockHttpSession owner = registerAndLogin(uniqueUsername("howner"));
+        MockHttpSession other = registerAndLogin(uniqueUsername("hother"));
+        MockHttpSession teacher = teacherSession();
+        UUID assignment = createTextAssignment(owner, "Đọc bài ca dao về công cha nghĩa mẹ.");
+        UUID step = seedRoadmap(assignment).get(0).getId();
+        // The owner already has two hints and one tutor hint reply.
+        UUID ownerId = ownerId(owner);
+        tx.executeWithoutResult(status -> {
+            progress.recordHint(ownerId, step, 2);
+            progress.recordHint(ownerId, step, 2);
+        });
+        Conversation conversation = conversations.saveAndFlush(new Conversation(assignment, step));
+        messages.saveAndFlush(new Message(conversation.getId(), Message.Sender.TUTOR, "Em thử đọc lại hai câu đầu nhé.",
+                Message.FeedbackType.HINT, 2));
+        String before = stepAndMessages(owner, assignment, step);
+        clearInvocations(events);
+
+        String requestBody = "{\"message\":\"Em chưa biết bắt đầu từ đâu\",\"requestHint\":true}";
+        mvc.perform(post("/api/v1/steps/{id}/messages", step).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(requestBody))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/steps/{id}/messages", step).with(csrf()).session(teacher)
+                        .contentType(MediaType.APPLICATION_JSON).content(requestBody))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/steps/{id}/messages", step).with(csrf()).session(other)
+                        .contentType(MediaType.APPLICATION_JSON).content(requestBody))
+                .andExpect(status().isNotFound());
+
+        // Refused requests never start a job, so there is no job event to wait for.
+        verify(events, never()).publish(any(), eq("job"), any());
+        assertThat(stepAndMessages(owner, assignment, step)).isEqualTo(before);
+        mvc.perform(get("/api/v1/assignments/{id}", assignment).session(owner))
+                .andExpect(jsonPath("$.roadmap.steps[0].hintLevel").value(2))
+                .andExpect(jsonPath("$.roadmap.steps[0].hintsRequested").value(2));
+    }
+
+    /** The owner's step as the app shows it, plus the messages of its chat, so a change in either shows. */
+    private String stepAndMessages(MockHttpSession owner, UUID assignment, UUID step) throws Exception {
+        String detail = mvc.perform(get("/api/v1/assignments/{id}", assignment).session(owner))
+                .andReturn().getResponse().getContentAsString();
+        String chat = mvc.perform(get("/api/v1/steps/{id}/messages", step).session(owner))
+                .andReturn().getResponse().getContentAsString();
+        return detail + "\n" + chat;
+    }
+
+    private UUID ownerId(MockHttpSession session) throws Exception {
+        return UUID.fromString(body(mvc.perform(get("/api/v1/me").session(session)).andReturn()).get("id").asText());
+    }
+
+    private MockHttpSession teacherSession() throws Exception {
+        String username = uniqueUsername("gv");
+        new TeacherSeeder(users, passwordEncoder, new TeacherSeedProperties(username, TEACHER_PASSWORD)).run(null);
+        return (MockHttpSession) mvc.perform(post("/api/v1/auth/login").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("username", username, "password", TEACHER_PASSWORD))))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+    }
 
     private List<RoadmapStep> seedRoadmap(UUID assignmentId) {
         Roadmap roadmap = roadmaps.saveAndFlush(new Roadmap(assignmentId, "1.0", "Cảm nhận ca dao",

@@ -261,7 +261,8 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs backend `verify` 
 | **Teacher submission status table** (who has and has not submitted, with the text on request) and **system feedback**: teachers send it, admins read it | ✅ tested with fake data, not with a real class |
 | Vietnamese UI for all MVP screens + upload + search | ✅ |
 | **Roadmap generation** (`roadmap.txt` prompt + `retrieveContext`, schema + leakage validation) | ⏳ Phase 2: currently returns 503 |
-| **Per-step chat**, hints 1→3, safety redirect | ⏳ Phase 3: currently returns 503 |
+| **Per-step chat** with hints 1→3 (the level and count are saved with each delivered hint) | ✅ |
+| Safety redirect in step chat (PROJECT.md §5.2) | ⏳ Phase 3: not written yet |
 | Real antivirus (ClamAV) replacing `BasicMalwareScanner`, EXIF image orientation fix | ⏳ before production |
 | AI safety case runner, Playwright E2E, accessibility audit, data export | ⏳ Phase 3–4 |
 

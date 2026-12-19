@@ -1,4 +1,5 @@
 import { BarChart3, ClipboardList, Map as MapIcon, Plus, Settings, ShieldCheck, Users, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { TutorIcon } from '../components/common/TutorIcon';
@@ -7,6 +8,7 @@ import { WorkspaceLayout, type NavGroup, type SidebarSlotState } from '../compon
 import { usePageEnter } from '../components/motion/usePageEnter';
 import { useSmoothScroll, type ScrollMode } from '../components/motion/useSmoothScroll';
 import { ThemeToggle } from '../components/common/ThemeToggle';
+import { assignmentKeys } from '../features/assignments/api';
 import { useMe } from '../features/auth/api';
 import { CHAT_HISTORY_EVENT, loadChatStore, saveChatStore, type ChatStore } from '../features/chat/localHistory';
 import { buttonVariants } from '../components/ui';
@@ -87,6 +89,7 @@ function ConversationHistory({ userId, onNavigate }: { userId: string; onNavigat
 
 export function Layout() {
   const me = useMe();
+  const queryClient = useQueryClient();
   const location = useLocation();
   const user = me.data;
   const isChatHome = location.pathname === '/';
@@ -102,18 +105,23 @@ export function Layout() {
     const source = new EventSource('/api/v1/jobs/events', { withCredentials: true });
     const onJob = (event: MessageEvent<string>) => {
       try {
-        const job = JSON.parse(event.data) as { type?: string; conversationId?: string };
+        const job = JSON.parse(event.data) as { type?: string; conversationId?: string; status?: string };
         if (job.type === 'CHAT' && job.conversationId) {
           const key = `study-guide-chat-job-results:${user.id}`;
           const pending = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[];
           localStorage.setItem(key, JSON.stringify([...pending, job].slice(-20)));
+        }
+        if (job.type === 'STEP_CHAT' && job.status === 'SUCCEEDED') {
+          // A hint changes the level and count shown on the step and in the statistics.
+          void queryClient.invalidateQueries({ queryKey: assignmentKeys.all });
+          void queryClient.invalidateQueries({ queryKey: ['statistics'] });
         }
         window.dispatchEvent(new CustomEvent('study-guide-job', { detail: job }));
       } catch { /* ignore malformed SSE events; the reconnect flow will send the latest state */ }
     };
     source.addEventListener('job', onJob as EventListener);
     return () => { source.removeEventListener('job', onJob as EventListener); source.close(); };
-  }, [user?.id, user?.role]);
+  }, [user?.id, user?.role, queryClient]);
 
   const footer = (
     <footer className="shrink-0 border-t border-hairline">
