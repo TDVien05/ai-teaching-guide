@@ -29,6 +29,8 @@ import com.aistudyguide.repo.tutoring.MessageRepository;
 import com.aistudyguide.services.auth.TeacherSeedProperties;
 import com.aistudyguide.services.auth.TeacherSeeder;
 import com.aistudyguide.services.progress.ProgressService;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +41,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -90,6 +95,146 @@ class ProgressAndStatisticsIT extends IntegrationTestBase {
     JobEventHub events;
 
     private static final String TEACHER_PASSWORD = "mat-khau-giang-vien-thu";
+
+    /** Step chat messages carry their number in the body, so the tests can read the order back from the API. */
+    private static final Pattern MESSAGE_NUMBER = Pattern.compile("Tin nhắn (\\d+):");
+    private static final Instant HISTORY_START = Instant.parse("2026-12-01T08:00:00Z");
+
+    // S2-AC1: with 50 messages page 0 holds all of them, oldest first, and page 1 is empty.
+    @Test
+    void stepChatWithFiftyMessagesFitsOnTheNewestPage() throws Exception {
+        MockHttpSession session = registerAndLogin(uniqueUsername("hist50"));
+        UUID assignment = createTextAssignment(session, "Đọc bài ca dao về công cha nghĩa mẹ.");
+        UUID step = seedRoadmap(assignment).get(0).getId();
+        UUID chat = seedChat(assignment, step);
+        for (int n = 1; n <= 50; n++) {
+            insertMessage(chat, n, HISTORY_START.plusSeconds(n * 60L));
+        }
+
+        JsonNode page0 = messagePage(session, step, 0, 50);
+        assertThat(numbers(page0)).isEqualTo(range(1, 50));
+        assertThat(page0.get("totalPages").asInt()).isEqualTo(1);
+        assertThat(numbers(messagePage(session, step, 1, 50))).isEmpty();
+    }
+
+    // S2-AC2: with 51 messages page 0 holds 2..51 and page 1 holds message 1; a size above 50 is capped to 50.
+    @Test
+    void olderMessagesArePagedBehindTheNewestFiftyInTimeOrder() throws Exception {
+        MockHttpSession session = registerAndLogin(uniqueUsername("hist51"));
+        UUID assignment = createTextAssignment(session, "Đọc bài ca dao về công cha nghĩa mẹ.");
+        UUID step = seedRoadmap(assignment).get(0).getId();
+        UUID chat = seedChat(assignment, step);
+        for (int n = 1; n <= 51; n++) {
+            insertMessage(chat, n, HISTORY_START.plusSeconds(n * 60L));
+        }
+
+        assertThat(numbers(messagePage(session, step, 0, 50))).isEqualTo(range(2, 51));
+        assertThat(numbers(messagePage(session, step, 1, 50))).isEqualTo(List.of(1));
+
+        JsonNode capped = messagePage(session, step, 0, 500);
+        assertThat(numbers(capped)).isEqualTo(range(2, 51));
+        assertThat(capped.get("totalPages").asInt()).isEqualTo(2);
+    }
+
+    // S2-AC3: 60 messages share one created_at and size 25 splits them across pages: every message comes back
+    // exactly once, and a second call gives the same order.
+    @Test
+    void messagesWithTheSameTimeAcrossAPageBorderAreNeitherLostNorRepeated() throws Exception {
+        MockHttpSession session = registerAndLogin(uniqueUsername("histtie"));
+        UUID assignment = createTextAssignment(session, "Đọc bài ca dao về công cha nghĩa mẹ.");
+        UUID step = seedRoadmap(assignment).get(0).getId();
+        UUID chat = seedChat(assignment, step);
+        for (int n = 1; n <= 60; n++) {
+            insertMessage(chat, n, HISTORY_START);
+        }
+        List<String> stored = jdbc.sql("select id::text from messages where conversation_id = ? order by id desc")
+                .param(chat).query(String.class).list();
+
+        List<String> firstPass = idsByPage(session, step, 25);
+        List<String> secondPass = idsByPage(session, step, 25);
+
+        assertThat(firstPass).hasSize(60).doesNotHaveDuplicates();
+        // Newest first means highest id first here; each page is then turned around.
+        List<String> expected = new ArrayList<>();
+        for (int from = 0; from < stored.size(); from += 25) {
+            expected.addAll(stored.subList(from, Math.min(from + 25, stored.size())).reversed());
+        }
+        assertThat(firstPass).isEqualTo(expected);
+        assertThat(secondPass).isEqualTo(firstPass);
+    }
+
+    // S2-AC4: signed-out gets 401, another student 404 and a teacher 403, on the newest page and on page=1.
+    @Test
+    void stepChatHistoryIsOnlyForTheOwnerAlsoOnOlderPages() throws Exception {
+        MockHttpSession owner = registerAndLogin(uniqueUsername("hsowner"));
+        MockHttpSession other = registerAndLogin(uniqueUsername("hsother"));
+        MockHttpSession teacher = teacherSession();
+        UUID assignment = createTextAssignment(owner, "Đề của chủ sở hữu.");
+        UUID step = seedRoadmap(assignment).get(0).getId();
+        UUID chat = seedChat(assignment, step);
+        for (int n = 1; n <= 51; n++) {
+            insertMessage(chat, n, HISTORY_START.plusSeconds(n * 60L));
+        }
+
+        for (int page : List.of(0, 1)) {
+            String url = "/api/v1/steps/{id}/messages?page={page}";
+            mvc.perform(get(url, step, page)).andExpect(status().isUnauthorized());
+            mvc.perform(get(url, step, page).session(other)).andExpect(status().isNotFound());
+            mvc.perform(get(url, step, page).session(teacher)).andExpect(status().isForbidden());
+            mvc.perform(get(url, step, page).session(owner))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items.length()").value(page == 0 ? 50 : 1));
+        }
+    }
+
+    private UUID seedChat(UUID assignment, UUID step) {
+        return conversations.saveAndFlush(new Conversation(assignment, step)).getId();
+    }
+
+    /** Inserts a message with an explicit created_at; the entity's created_at is generated, so JdbcClient is used. */
+    private void insertMessage(UUID conversation, int number, Instant createdAt) {
+        jdbc.sql("insert into messages (conversation_id, sender, body, created_at) values (?, ?, ?, ?)")
+                .param(conversation)
+                .param(number % 2 == 0 ? "TUTOR" : "STUDENT")
+                .param("Tin nhắn " + number + ": công cha như núi Thái Sơn")
+                .param(Timestamp.from(createdAt))
+                .update();
+    }
+
+    private JsonNode messagePage(MockHttpSession session, UUID step, int page, int size) throws Exception {
+        return body(mvc.perform(get("/api/v1/steps/{id}/messages?page={page}&size={size}", step, page, size)
+                        .session(session))
+                .andExpect(status().isOk())
+                .andReturn());
+    }
+
+    /** Message numbers in the order the page returned them. */
+    private List<Integer> numbers(JsonNode page) {
+        List<Integer> out = new ArrayList<>();
+        for (JsonNode item : page.get("items")) {
+            Matcher m = MESSAGE_NUMBER.matcher(item.get("body").asText());
+            assertThat(m.find()).isTrue();
+            out.add(Integer.parseInt(m.group(1)));
+        }
+        return out;
+    }
+
+    /** Every message id, page after page, as the client walks the history. */
+    private List<String> idsByPage(MockHttpSession session, UUID step, int size) throws Exception {
+        int pages = messagePage(session, step, 0, size).get("totalPages").asInt();
+        assertThat(pages).isEqualTo(3);
+        List<String> ids = new ArrayList<>();
+        for (int page = 0; page < pages; page++) {
+            for (JsonNode item : messagePage(session, step, page, size).get("items")) {
+                ids.add(item.get("id").asText());
+            }
+        }
+        return ids;
+    }
+
+    private static List<Integer> range(int from, int to) {
+        return IntStream.rangeClosed(from, to).boxed().toList();
+    }
 
     // S1-AC8: parallel hints and status changes on a step with no row leave one row with the right level and count.
     @Test

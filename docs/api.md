@@ -260,7 +260,7 @@ The client polls every 2 seconds while `processing = true`. `text` is a suggesti
 | | Method | Path | Description |
 |---|---|---|---|
 | ✅ | PATCH | `/steps/{stepId}/progress` | `{"status":"NOT_STARTED"\|"IN_PROGRESS"\|"COMPLETED_BY_STUDENT"}` |
-| ✅ | GET | `/steps/{stepId}/messages?page=&size=` | The step's chat history (oldest → newest), 50 per page by default. |
+| ✅ | GET | `/steps/{stepId}/messages?page=&size=` | The step's chat history, 50 per page by default. Page 0 is the newest page, higher pages are older; inside a page messages are oldest → newest. |
 | ✅ | POST | `/steps/{stepId}/messages` | `{"message":"...","requestHint":true}`. The body is validated (≤ 2000 characters). Answers `202 {jobId}`; the reply arrives as a `STEP_CHAT` job event. With `requestHint: true` the tutor gives a hint of level `min(stored hintLevel + 1, 3)`; after level 3 hints stay at level 3. The level and `hintsRequested` change only when the reply has passed the checks and is saved, never on a failed or blocked request. |
 | ✅ | POST | `/teacher/feedback` | `TEACHER` only. `{"category":"BUG"|"OTHER","comment":"1–1000 characters"}` → 201 `{id, category, createdAt, message}`. Any other category: 400 `VALIDATION_ERROR`. Stored in `feedback_reports` with no assignment or step. |
 | ✅ | GET | `/admin/feedback` | `ADMIN` only. The newest 200 reports sent by teachers: `[{ category, comment, senderRole, createdAt }]`. The sender's name, username and id are not included. |

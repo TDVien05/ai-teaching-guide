@@ -56,21 +56,108 @@ function assignmentWith(current: Step) {
   };
 }
 
-function messagePage(items: ChatMessage[]) {
-  return { items, page: 0, size: 50, totalItems: items.length, totalPages: 1 };
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** Message n of the chat in time order. The body carries n, so the tests can read the order back from the screen. */
+function chatMessage(n: number): ChatMessage {
+  return {
+    id: `m${n}`,
+    sender: n % 2 === 1 ? 'STUDENT' : 'TUTOR',
+    body: `Tin nhắn ${n}: công cha như núi Thái Sơn`,
+    feedbackType: 'QUESTION',
+    hintLevel: null,
+    createdAt: new Date(Date.UTC(2026, 11, 19, 8) + n * 60_000).toISOString(),
+  };
 }
 
-/** Opens the step page with a mutable step, so a test can change what the server returns after a job. */
+function chatHistory(count: number): ChatMessage[] {
+  return range(1, count).map(chatMessage);
+}
+
+/** The server's rule: page 0 is the newest 50 messages, and the items inside a page run oldest → newest. */
+function serverPage(all: ChatMessage[], page: number, size = 50) {
+  const newestFirst = [...all].reverse();
+  return {
+    items: newestFirst.slice(page * size, (page + 1) * size).reverse(),
+    page,
+    size,
+    totalItems: all.length,
+    totalPages: Math.ceil(all.length / size),
+  };
+}
+
+const pageNumber = (url: string) => Number(new URL(url, 'http://localhost').searchParams.get('page') ?? 0);
+const SERVER_ERROR = { code: 'INTERNAL_ERROR', message: 'Máy chủ đang bận. Em thử lại sau nhé.' };
+
+/** Opens the step page with a mutable state, so a test can change what the server holds or fails after a job. */
 function renderStep(current: Step, messages: ChatMessage[] = []) {
-  const state = { current, messages };
+  const state = {
+    current,
+    messages,
+    /** While set, every older page (page 1 and up) waits for it. */
+    hold: null as Promise<void> | null,
+    failOlder: false,
+    failReload: false,
+  };
   const { calls } = mockFetch({
     'GET /api/v1/me': () => jsonResponse(student),
     [`GET /api/v1/assignments/${ASSIGNMENT}`]: () => jsonResponse(assignmentWith(state.current)),
-    [`GET /api/v1/steps/${STEP}/messages`]: () => jsonResponse(messagePage(state.messages)),
-    [`POST /api/v1/steps/${STEP}/messages`]: () => jsonResponse({ jobId: 'j1' }, 202),
+    [`GET /api/v1/steps/${STEP}/messages`]: async (url) => {
+      const page = pageNumber(url);
+      if (page === 0 && state.failReload) return jsonResponse(SERVER_ERROR, 500);
+      if (page > 0) {
+        if (state.failOlder) return jsonResponse(SERVER_ERROR, 500);
+        if (state.hold) await state.hold;
+      }
+      return jsonResponse(serverPage(state.messages, page));
+    },
+    [`POST /api/v1/steps/${STEP}/messages`]: () => {
+      // The server saves the student's message as soon as it is sent.
+      state.messages.push(chatMessage(state.messages.length + 1));
+      return jsonResponse({ jobId: 'j1' }, 202);
+    },
   });
   renderRoute(`/assignments/${ASSIGNMENT}/steps/${STEP}`);
   return { state, calls };
+}
+
+/** Holds every older page until the returned function is called. */
+function holdOlderPages(state: { hold: Promise<void> | null }) {
+  let release: () => void = () => {};
+  state.hold = new Promise<void>((resolve) => {
+    release = () => resolve();
+  });
+  return release;
+}
+
+/** The server saves the reply, then the job reports SUCCEEDED. */
+function sendSucceeded(state: { messages: ChatMessage[] }) {
+  state.messages.push(chatMessage(state.messages.length + 1));
+  sendJob({ type: 'STEP_CHAT', jobId: 'j1', stepId: STEP, status: 'SUCCEEDED' });
+}
+
+/** The message numbers on screen, top to bottom, read from the bubbles. */
+function shownNumbers(): number[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('li[data-message]')).map((li) =>
+    Number(/Tin nhắn (\d+):/.exec(li.textContent ?? '')?.[1]));
+}
+
+function bubble(n: number) {
+  return Array.from(document.querySelectorAll<HTMLElement>('li[data-message]')).find((li) =>
+    li.textContent?.includes(`Tin nhắn ${n}:`));
+}
+
+const olderButton = () => screen.queryByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+/** The status line under the form; it is always mounted, so the tests can keep one reference to it. */
+const statusLine = () => document.querySelector<HTMLElement>('form p[role="status"]');
+const pageCalls = (calls: { url: string; init: RequestInit }[], page: number) =>
+  calls.filter((call) => call.url.includes(`/steps/${STEP}/messages`) && (call.init.method ?? 'GET') === 'GET' && pageNumber(call.url) === page);
+
+/** Types a question and presses Gửi; waits until the POST has been sent. */
+async function sendQuestion(calls: { url: string; init: RequestInit }[]) {
+  await userEvent.type(screen.getByRole('textbox', { name: 'Em đã thử làm thế nào?' }), 'Em chưa hiểu câu hỏi gợi mở');
+  await userEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+  await waitFor(() => expect(hintCalls(calls)).toHaveLength(1));
 }
 
 const hintCalls = (calls: { url: string; init: RequestInit }[]) =>
@@ -176,5 +263,195 @@ describe('progressive hints on a step', () => {
     await userEvent.click(button);
     expect(hintCalls(calls)).toHaveLength(1);
     expect(button).toHaveFocus();
+  });
+});
+
+describe('step chat history', () => {
+  // S2-AC5: with 51 messages message 1 is hidden; the button shows it, and the list holds 1..51 once each, in order.
+  it('loads the older messages with the button, once each and in order', async () => {
+    const { calls } = renderStep(step(), chatHistory(51));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(2, 51)));
+    expect(bubble(1)).toBeUndefined();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }));
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 51)));
+    expect(olderButton()).toBeNull();
+    expect(pageCalls(calls, 1)).toHaveLength(1);
+  });
+
+  // S2-AC5: with 50 messages everything fits on the newest page, so there is no button.
+  it('shows no button when all messages fit on the newest page', async () => {
+    renderStep(step(), chatHistory(50));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 50)));
+    expect(olderButton()).toBeNull();
+  });
+
+  // S2-AC6: after sending and SUCCEEDED, the student's message (51) and the reply (52) show and the button appears.
+  it('shows the question and the reply after a long chat, and the button comes back', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(50));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 50)));
+    await sendQuestion(calls);
+    await waitFor(() => expect(shownNumbers()).toEqual(range(2, 51)));
+
+    sendSucceeded(state);
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(3, 52)));
+    expect(bubble(51)).toHaveTextContent('Tin nhắn 51:');
+    expect(bubble(52)).toHaveTextContent('Tin nhắn 52:');
+    expect(olderButton()).not.toBeNull();
+  });
+
+  // S2-AC6: with two pages loaded, a send and its reply keep both pages on screen.
+  it('keeps both loaded pages when a question and its reply arrive', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(101));
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(2, 101)));
+
+    await sendQuestion(calls);
+    await waitFor(() => expect(shownNumbers()).toEqual(range(3, 102)));
+    sendSucceeded(state);
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(4, 103)));
+    expect(pageCalls(calls, 1).length).toBeGreaterThanOrEqual(2);
+  });
+
+  // S2-AC7: a message saved between two page requests moves into the next page; it is shown once.
+  it('shows a message that appears on two pages only once', async () => {
+    const { state } = renderStep(step(), chatHistory(60));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(11, 60)));
+    // A new message shifts message 11 into page 1, so page 1 repeats it.
+    state.messages.push(chatMessage(61));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }));
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 60)));
+  });
+
+  // S2-AC8: a failed older page keeps the list and the error, the button keeps focus, and pressing it again loads the page.
+  it('keeps the list and the focus when an older page fails, and loads it on the next press', async () => {
+    const { state } = renderStep(step(), chatHistory(51));
+    const button = await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+    state.failOlder = true;
+
+    await userEvent.click(button);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(SERVER_ERROR.message);
+    expect(shownNumbers()).toEqual(range(2, 51));
+    expect(button).toHaveFocus();
+
+    state.failOlder = false;
+    await userEvent.click(button);
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 51)));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // S2-AC8: a failed reload after a reply keeps the list and says nothing about the reply; "Thử lại" loads the reply.
+  it('keeps the list when the reload after a reply fails, and Thử lại shows the reply', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(50));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 50)));
+    await sendQuestion(calls);
+    await waitFor(() => expect(shownNumbers()).toEqual(range(2, 51)));
+    state.failReload = true;
+
+    sendSucceeded(state);
+
+    expect(await screen.findByRole('button', { name: 'Thử lại' })).toBeInTheDocument();
+    expect(shownNumbers()).toEqual(range(2, 51));
+    expect(statusLine()?.textContent).toBe('');
+
+    state.failReload = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(3, 52)));
+  });
+
+  // S2-AC9: while an older page loads, a second press sends no request.
+  it('sends no second request while an older page is loading', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(51));
+    const button = await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+    const release = holdOlderPages(state);
+
+    await userEvent.click(button);
+    await waitFor(() => expect(pageCalls(calls, 1)).toHaveLength(1));
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button);
+
+    release();
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 51)));
+    expect(pageCalls(calls, 1)).toHaveLength(1);
+  });
+
+  // S2-AC9: a SUCCEEDED event during an older-page load still shows the reply.
+  it('shows the reply when it arrives during an older-page load', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(51));
+    const button = await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+    const release = holdOlderPages(state);
+    await userEvent.click(button);
+    await waitFor(() => expect(pageCalls(calls, 1)).toHaveLength(1));
+
+    sendSucceeded(state);
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(3, 52)));
+    release();
+  });
+
+  // S2-AC10: the list is in no live region; the status line is always mounted, shows the waiting text and then the reply,
+  // and loading older messages does not change it.
+  it('reads the status line without announcing the list or older loads', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(50));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 50)));
+    const status = statusLine();
+    expect(status?.textContent).toBe('');
+    expect(bubble(1)?.closest('[aria-live]')).toBeNull();
+
+    await sendQuestion(calls);
+    await waitFor(() => expect(statusLine()?.textContent).toMatch(/Trợ giảng đang suy nghĩ/));
+    expect(statusLine()).toBe(status);
+
+    sendSucceeded(state);
+    const replied = 'Trợ giảng đã trả lời. Em xem tin nhắn mới nhất ở phía trên nhé.';
+    await waitFor(() => expect(statusLine()?.textContent).toBe(replied));
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 52)));
+    expect(statusLine()?.textContent).toBe(replied);
+  });
+
+  // S2-AC11: after older messages load, the message that was first (2 of 51) has focus.
+  it('moves focus to the message that was first when older messages load', async () => {
+    renderStep(step(), chatHistory(51));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(2, 51)));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' }));
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 51)));
+    expect(bubble(2)).toHaveFocus();
+  });
+
+  // S2-AC11: if the student moved to the text box during the load, focus stays there.
+  it('leaves focus in the text box when the student moved there during the load', async () => {
+    const { state } = renderStep(step(), chatHistory(51));
+    const button = await screen.findByRole('button', { name: 'Xem tin nhắn cũ hơn' });
+    const release = holdOlderPages(state);
+    await userEvent.click(button);
+    const box = screen.getByRole('textbox', { name: 'Em đã thử làm thế nào?' });
+    await userEvent.click(box);
+
+    release();
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 51)));
+    expect(box).toHaveFocus();
+  });
+
+  // S2-AC11: opening the step and a new reply move no focus to a message.
+  it('moves no focus to a message on open or when a reply arrives', async () => {
+    const { state, calls } = renderStep(step(), chatHistory(50));
+    await waitFor(() => expect(shownNumbers()).toEqual(range(1, 50)));
+    expect(document.activeElement?.closest('[data-message]')).toBeNull();
+
+    await sendQuestion(calls);
+    sendSucceeded(state);
+
+    await waitFor(() => expect(shownNumbers()).toEqual(range(3, 52)));
+    expect(document.activeElement?.closest('[data-message]')).toBeNull();
   });
 });

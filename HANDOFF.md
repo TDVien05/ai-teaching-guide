@@ -6,7 +6,7 @@ Only this section holds current state; the teacher section below is history. `J`
 ## Student state
 
 - **Student session 1/3: IN_PROGRESS** (audit done).
-- **Next:** S2 specification.
+- **Next:** S3 specification. Known trap: `StepPage` keeps its state (draft, waiting job, errors) when only `stepId` changes, so a link to the next step needs a `key`.
 - **Baseline before any change:** frontend typecheck passed, 49 tests passed; backend `./mvnw verify` exit 0 (83 integration tests).
 
 ## Student journey audit
@@ -38,8 +38,9 @@ Only this section holds current state; the teacher section below is history. `J`
 | ID | Priority | Item | Status |
 |---|---|---|---|
 | S1 | 1 | Progressive hints, level 1 → 2 → 3, counted in progress and statistics | DONE |
-| S2 | 2 | Step chat shows the newest messages and can load older ones | IN_PROGRESS |
-| S3 | 3 | After finishing a step: next step, or a closing summary | TODO |
+| S2 | 2 | Step chat shows the newest messages and can load older ones | DONE |
+| S12 | 4 | The whole step conversation is sent to the model: cost grows and a long step can pass the context limit (found while specifying S2) | TODO |
+| S3 | 3 | After finishing a step: next step, or a closing summary | IN_PROGRESS |
 | S4 | 4 | Search page for own assignments and files | TODO |
 | S5 | 5 | Change own password | TODO |
 | S6 | 6 | Active days count real study activity | TODO |
@@ -131,6 +132,62 @@ Only this section holds current state; the teacher section below is history. `J`
 
 **Out of scope:** choosing or resetting a level, a hint limit, hints in free chat, hint counts for teachers, S2 and S6, and the safety redirect (§5.2), which step chat does not have today.
 
+### S2 Step chat history
+
+**Problem.** `GET /steps/{stepId}/messages` pages oldest first and `StepPage` loads only page 0 of 50. From the 51st message on, the student's new messages and the tutor's replies are saved but never shown.
+
+**Basis.** PROJECT.md §4.3 (students see their chat history), §11 ("per-step history, paginated"), §12 (phone first, keyboard, screen reader, calm motion).
+
+**Design.** Page 0 becomes the **newest** page; items inside a page stay oldest → newest. `StepPage` is the only client, so no parameter is needed.
+- Rejected: a `sort` parameter (nobody needs the old order); finding the last page in the browser (two requests, and with 51 messages the last page holds one); a cursor (new parameter and response shape, while offset paging is safe here because messages are only added at the new end).
+
+**Rules**
+- **Order:** `created_at` descending, then `id` descending, and the page is reversed before it is returned. The `id` makes equal times give the same order on every call.
+- **On open:** the newest 50. **On demand:** 50 older ones per press, shown above.
+- **A new message** reloads all loaded pages, newest first. The number of loaded pages stays the same, so the oldest one or two messages shown can move behind the button; there is never a gap.
+- **No automatic scroll** on open or on a reply: the page opens at the step's goal, and the form is directly below the newest message. Only pressing the button moves the page (see Reading position).
+
+**Edge cases**
+- **A message is saved between two page requests:** the next page repeats a message already shown, and none is missed. The client removes duplicates by `id`.
+- **A reply arrives while older messages load:** the reload cancels that load, without an error; the button works again. The reply is more important.
+- **The button is pressed during any reload:** ignored. Otherwise `fetchNextPage` would cancel the reload that brings the reply.
+- **Reload cost:** one request of at most 50 rows per loaded page, one after another. Accepted; `maxPages` would drop what the student is reading. `submit` reloads twice today: remove its `messages.refetch()` and keep the invalidation in `useSendMessage`.
+- **S1 invalidation** (`assignmentKeys.all`, `['statistics']`) does not touch `['messages', stepId]`: no change in `Layout.tsx`. Leaving and reopening the step reloads the messages as today.
+
+**Access and data.** Unchanged: `401` signed out, `403` teacher and admin, `404` another student's step. No migration: `ix_messages_conversation_created` also serves the new order.
+- `MessageRepository`: the paged method becomes `findByConversationIdOrderByCreatedAtDescIdDesc`; only `StepMessageService.history` uses it. The unpaged one for `StepChatWorker` stays. `history` reverses the items (`reversed()`); `PageResponse` stays as it is.
+
+**API.** Same path, parameters and shape (`size` at most 50); only the meaning of `page` changes: 0 = newest, higher = older. A page past the end is empty.
+
+**UI** (`features/chat/api.ts`, `StepPage.tsx`; `gsapMotion.tsx` and `DashboardPage` do not change)
+- **Data:** `useStepMessages` uses `useInfiniteQuery` with the same key, `initialPageParam: 0` and next page `page + 1` while `page + 1 < totalPages`. A `select` outside the hook puts the older pages first and removes duplicates.
+- **Button:** centred above the list, only while `hasNextPage`: `<Button variant="ghost">` in its default size (44px on phones), text `Xem tin nhắn cũ hơn`. With nothing older it is gone.
+- **Loading older:** the list stays; `<Spinner small />` in the button while `isFetchingNextPage`. While `isFetching`, S1's `aria-disabled` pattern and classes, not `loading` or `disabled`, which drop focus if the load fails.
+- **Errors:** `QueryError` replaces the list only when there is no data. `isFetchNextPageError`: `Alert tone="error"` with `errorMessage(...)` between button and list; the button is the retry. `isRefetchError`: list kept, `QueryError` with `Thử lại` below it. Both are hidden while `isFetching`, so a second failure is announced again.
+- **Reading position:** every bubble `<li>` gets `tabIndex={-1}`. The press remembers the first `<li>`; in a layout effect, once that `<li>` is in the list but no longer first, call its `focus()` and forget it. The browser brings it into view and a screen reader continues there, with the older messages just above. Skip it when focus is neither on the button nor on `document.body` (the student is already typing). No `scrollTop` arithmetic: it would add up with the browser's own scroll anchoring.
+- **Animation:** remove `useMessageEnter` from `StepPage`. It compares counts, so it would animate the wrong bubbles after older ones load and none once the count stays at 50.
+- **Screen reader:** remove `aria-live` from the list wrapper, so opening the step or loading 50 old messages reads none of them. The waiting line becomes one `<p role="status">` that is always mounted (`empty:-mt-3` cancels the form gap): the waiting text, then, when the reload after `SUCCEEDED` has worked, `Trợ giảng đã trả lời. Em xem tin nhắn mới nhất ở phía trên nhé.`, until the next send. This replaces S1's "the message list announces the reply"; the level stays in the bubble.
+- **Contrast:** that line changes from `text-gray-500` to `text-gray-600` (light 3.6 → 5.1). No new colour, icon or component; at 360px the button text fits on one line and the status wraps.
+
+**Also update:** `docs/api.md`, the `GET /steps/{stepId}/messages` row (page 0 = newest, oldest → newest inside a page). `smoke.sh` and existing tests do not depend on the order across pages.
+
+**Acceptance criteria** (PI = `ProgressAndStatisticsIT`, messages seeded with set `created_at`; FE = `roadmaps.test.tsx`, mock answering by `page`)
+1. **S2-AC1 (PI)** With 50 messages, page 0 returns 1–50 in order and `totalPages` 1; page 1 is empty.
+2. **S2-AC2 (PI)** With 51, page 0 returns 2–51 and page 1 returns message 1, both oldest → newest; `size=500` still returns 50.
+3. **S2-AC3 (PI)** With equal `created_at` across a page border, the pages together hold every message once, and a second call gives the same order.
+4. **S2-AC4 (PI)** `GET` gives `401` signed out, `404` to another student and `403` to a teacher, also with `page=1`.
+5. **S2-AC5 (FE)** With 50 messages there is no button. With 51, message 51 shows and message 1 does not; pressing the button shows 1–51 once each, in order, and the button is gone.
+6. **S2-AC6 (FE)** With 50 messages, after sending and `SUCCEEDED` the student's message and the reply (51, 52) show and the button appears. With two pages loaded, both stay loaded.
+7. **S2-AC7 (FE)** When page 1 repeats a message of page 0, it shows once.
+8. **S2-AC8 (FE)** A failed older page keeps the list and shows the error; the button keeps focus and pressing it again loads the page. A failed reload keeps the list, and `Thử lại` loads the reply.
+9. **S2-AC9 (FE)** While an older page loads, a second press sends nothing. A `SUCCEEDED` event during that load still shows the reply.
+10. **S2-AC10 (FE)** The list is in no `aria-live` region. The same status element is empty on open, shows the waiting text after sending and `Trợ giảng đã trả lời…` once the reply is in the list; loading older messages does not change it. After a failed reload it does not say so.
+11. **S2-AC11 (FE)** After older messages load, the `<li>` that was first (message 2 of 51) has focus. If the student moved to the text box during the load, focus stays there. Opening the step and a new reply move no focus.
+
+**Manual check** (browser, not a criterion; phone size 360px and desktop, with motion and with reduced motion, also Safari on iOS if available): after the button is pressed, the message that was first is visible with older ones above it, and the page does not jump again when scrolling on.
+
+**Out of scope:** jumping to a date, search in the chat, loading older messages by scrolling, free chat history, S11. **Proposed new item S12, right after S2:** `StepChatWorker` sends the *whole* conversation to the model. Cost grows with every message, and a long step can pass the model's context limit, after which every reply there fails; PROJECT.md §8 asks for "a shortened history" and free chat stops at 20 messages. It is separate because it changes the model's input, not what the student sees: it needs its own limit, tests and an evaluation note, and `AnswerLeakCheck` must still get all earlier messages.
+
 ## Student session log
 
 ### Session 1 (2026-12-19)
@@ -155,6 +212,23 @@ Only this section holds current state; the teacher section below is history. `J`
   | S1-AC11 | `roadmaps.test.tsx`: `reads the next level when the stored level is %i`, `shows the hints received only once there are some`, `counts the hints received on the step` |
   | S1-AC12 | `roadmaps.test.tsx`: `labels only the tutor hint replies with their level` |
   | S1-AC13 | `roadmaps.test.tsx`: `moves the button to the next level when the hint job succeeds`, `keeps the level and shows the error when the hint job fails`, `keeps focus on the pressed hint button and sends nothing more while waiting` |
+- **S2 DONE.** Changed: `MessageRepository`, `StepMessageService`, `F/features/chat/api.ts`, `StepPage.tsx`, `docs/api.md`. `ProgressAndStatisticsIT` 10, `StepHintIT` 8, `ChatAnswerCheckIT` 3 passed; frontend 72 passed, typecheck passed.
+  - Decisions: step chat bubbles no longer animate in; screen readers hear that a reply arrived instead of the whole reply. The manual browser check in the specification has **not** been done.
+  - Mutations caught: no `reversed()`, no `id` tie-break, no duplicate removal, no `focus()`, no `isFetching` guard.
+
+  | Criterion | Test (`PI` = `ProgressAndStatisticsIT`, the rest in `roadmaps.test.tsx`) |
+  |---|---|
+  | S2-AC1 | PI `stepChatWithFiftyMessagesFitsOnTheNewestPage` |
+  | S2-AC2 | PI `olderMessagesArePagedBehindTheNewestFiftyInTimeOrder` |
+  | S2-AC3 | PI `messagesWithTheSameTimeAcrossAPageBorderAreNeitherLostNorRepeated` |
+  | S2-AC4 | PI `stepChatHistoryIsOnlyForTheOwnerAlsoOnOlderPages` |
+  | S2-AC5 | `loads the older messages with the button, once each and in order`, `shows no button when all messages fit on the newest page` |
+  | S2-AC6 | `shows the question and the reply after a long chat, and the button comes back`, `keeps both loaded pages when a question and its reply arrive` |
+  | S2-AC7 | `shows a message that appears on two pages only once` |
+  | S2-AC8 | `keeps the list and the focus when an older page fails, and loads it on the next press`, `keeps the list when the reload after a reply fails, and Thử lại shows the reply` |
+  | S2-AC9 | `sends no second request while an older page is loading`, `shows the reply when it arrives during an older-page load` |
+  | S2-AC10 | `reads the status line without announcing the list or older loads` |
+  | S2-AC11 | `moves focus to the message that was first when older messages load`, `leaves focus in the text box when the student moved there during the load`, `moves no focus to a message on open or when a reply arrives` |
 
 ---
 
