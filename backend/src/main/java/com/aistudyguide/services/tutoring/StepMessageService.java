@@ -54,8 +54,12 @@ public class StepMessageService {
         steps.findOwned(stepId, userId).orElseThrow(ApiException::notFound);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), PageResponse.clampSize(size));
         return conversations.findByStepId(stepId)
-                .map(c -> PageResponse.from(messages.findByConversationIdOrderByCreatedAtAsc(c.getId(), pageable),
-                        MessageView::from))
+                .map(c -> {
+                    // Page 0 is the newest page; items inside a page go back to oldest first.
+                    PageResponse<MessageView> p = PageResponse.from(
+                            messages.findByConversationIdOrderByCreatedAtDescIdDesc(c.getId(), pageable), MessageView::from);
+                    return new PageResponse<>(p.items().reversed(), p.page(), p.size(), p.totalItems(), p.totalPages());
+                })
                 .orElseGet(() -> new PageResponse<>(List.of(), pageable.getPageNumber(), pageable.getPageSize(), 0, 0));
     }
 

@@ -33,10 +33,11 @@ public class StepProgress {
     @Column(nullable = false, length = 30)
     private Status status = Status.NOT_STARTED;
 
-    @Column(name = "hint_level", nullable = false)
+    // Written only by StepProgressRepository.recordHint, so a status change never writes an old count back.
+    @Column(name = "hint_level", nullable = false, updatable = false)
     private Integer hintLevel = 0;
 
-    @Column(name = "hints_requested", nullable = false)
+    @Column(name = "hints_requested", nullable = false, updatable = false)
     private Integer hintsRequested = 0;
 
     @Column(name = "completed_at")
